@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.2.1",
+    "date": "2026-12-13",
+    "changes": [
+      "Correction de la connexion aux données dans la version installée"
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-13",
     "changes": [
