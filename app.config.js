@@ -34,7 +34,21 @@ export default {
       'expo-notifications',
       'expo-background-task',
       'expo-font',
-      'expo-status-bar'
+      'expo-status-bar',
+      // Depuis le SDK 58, R8 est activé par défaut en release. Il retire des
+      // constructeurs que WorkManager (expo-background-task) et le chargeur de
+      // tâches d'Expo appellent par réflexion : l'app plantait au lancement
+      // (NoSuchMethodException sur WorkDatabase_Impl). On le désactive plutôt
+      // que d'entretenir des règles ProGuard au cas par cas.
+      [
+        'expo-build-properties',
+        {
+          android: {
+            enableMinifyInReleaseBuilds: false,
+            enableShrinkResourcesInReleaseBuilds: false
+          }
+        }
+      ]
     ],
     extra: {
       eas: {
