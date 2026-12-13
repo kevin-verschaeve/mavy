@@ -175,6 +175,8 @@ export default function CategoryScreen({ route, navigation }) {
   const [reminderCustomDays, setReminderCustomDays] = useState('');
   const [reminderFixedDate, setReminderFixedDate] = useState(null);
   const [menuAction, setMenuAction] = useState(null);
+  // { action, entryCount } : action à supprimer qui a des entrées
+  const [deletingAction, setDeletingAction] = useState(null);
   // 'new' = formulaire de création, 'edit' = modal de rappel,
   // 'entry' = date d'une entrée antidatée, null = fermé
   const [datePickerTarget, setDatePickerTarget] = useState(null);
@@ -463,28 +465,47 @@ export default function CategoryScreen({ route, navigation }) {
     setEntryDateAction(null);
   };
 
-  const handleDeleteAction = (action) => {
+  const deleteAction = async (action) => {
+    try {
+      await actionService.delete(action.id);
+      requestReschedule();
+      loadActions();
+      showToast('Action supprimée');
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible de supprimer l\'action');
+    }
+  };
+
+  // Sans entrée, une simple confirmation suffit. Avec des entrées, on affiche
+  // une modale plus appuyée : leur perte est définitive.
+  const handleDeleteAction = async (action) => {
+    let entryCount;
+    try {
+      entryCount = await entryService.countByAction(action.id);
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible de vérifier les entrées de l\'action');
+      return;
+    }
+
+    if (entryCount > 0) {
+      setDeletingAction({ action, entryCount });
+      return;
+    }
+
     Alert.alert(
       'Confirmer la suppression',
-      `Supprimer "${action.name}" et toutes ses entrées ?`,
+      `Supprimer "${action.name}" ?`,
       [
         { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Supprimer',
-          onPress: async () => {
-            try {
-              await actionService.delete(action.id);
-              requestReschedule();
-              loadActions();
-              showToast('Action supprimée');
-            } catch (error) {
-              Alert.alert('Erreur', 'Impossible de supprimer l\'action');
-            }
-          },
-          style: 'destructive'
-        }
+        { text: 'Supprimer', onPress: () => deleteAction(action), style: 'destructive' }
       ]
     );
+  };
+
+  const handleConfirmDeleteWithEntries = () => {
+    const action = deletingAction?.action;
+    setDeletingAction(null);
+    if (action) deleteAction(action);
   };
 
   const handleOutsidePress = () => {
@@ -666,6 +687,56 @@ export default function CategoryScreen({ route, navigation }) {
         </Pressable>
       </Modal>
 
+      {/* Modal suppression d'une action qui a des entrées */}
+      <Modal
+        visible={!!deletingAction}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeletingAction(null)}
+      >
+        <Pressable style={styles.centeredOverlay} onPress={() => setDeletingAction(null)}>
+          <View style={[styles.addForm, styles.dangerModal]} onStartShouldSetResponder={() => true}>
+            <View style={styles.dangerIconWrapper}>
+              <Ionicons name="warning" size={32} color={colors.dangerDark} />
+            </View>
+            <Text style={styles.dangerTitle}>Supprimer « {deletingAction?.action.name} » ?</Text>
+            <View style={styles.dangerNotice}>
+              <Text style={styles.dangerNoticeText}>
+                Cette action contient{' '}
+                <Text style={styles.dangerNoticeStrong}>
+                  {deletingAction?.entryCount} {deletingAction?.entryCount > 1 ? 'entrées' : 'entrée'}
+                </Text>
+                . {deletingAction?.entryCount > 1 ? 'Elles seront toutes supprimées' : 'Elle sera supprimée'} avec l'action.
+              </Text>
+              <Text style={[styles.dangerNoticeText, styles.dangerNoticeStrong, { marginTop: spacing.sm }]}>
+                Cette opération est irréversible.
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <TouchableOpacity
+                style={[styles.submitButton, { flex: 1 }]}
+                onPress={() => setDeletingAction(null)}
+                accessibilityRole="button"
+              >
+                <View style={[styles.submitButtonGradient, { backgroundColor: colors.warmGray200 }]}>
+                  <Text style={[styles.submitButtonText, { color: colors.textSecondary }]}>Annuler</Text>
+                </View>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.submitButton, { flex: 1 }]}
+                onPress={handleConfirmDeleteWithEntries}
+                accessibilityRole="button"
+                accessibilityLabel="Supprimer l'action et toutes ses entrées"
+              >
+                <View style={[styles.submitButtonGradient, { backgroundColor: colors.dangerDark }]}>
+                  <Text style={styles.submitButtonText}>Tout supprimer</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
+
       <Pressable style={styles.listContainer} onPress={handleOutsidePress}>
         <FlatList
           data={sortedActions}
@@ -780,6 +851,44 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     borderRadius: borderRadius.xl,
     ...shadows.lg,
+  },
+  dangerModal: {
+    marginHorizontal: 0,
+    width: '100%',
+    alignItems: 'stretch',
+  },
+  dangerIconWrapper: {
+    alignSelf: 'center',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.dangerLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  dangerTitle: {
+    fontSize: typography.sizes.lg,
+    fontWeight: typography.weights.bold,
+    color: colors.textPrimary,
+    textAlign: 'center',
+    marginBottom: spacing.md,
+  },
+  dangerNotice: {
+    backgroundColor: colors.dangerLight,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.dangerDark,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  dangerNoticeText: {
+    fontSize: typography.sizes.md,
+    color: colors.textPrimary,
+  },
+  dangerNoticeStrong: {
+    fontWeight: typography.weights.bold,
+    color: colors.dangerDark,
   },
   formTitle: {
     fontSize: typography.sizes.lg,

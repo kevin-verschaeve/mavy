@@ -179,17 +179,19 @@ export const actionService = {
     }
   },
 
-  // Supprimer une action
+  // Supprimer une action, avec ses entrées et ses champs.
+  // `entries.action_id` référence `actions(id)` sans ON DELETE CASCADE : avec
+  // les clés étrangères actives, supprimer une action qui a des entrées échoue.
+  // On supprime donc les dépendances d'abord, dans une seule transaction pour
+  // ne jamais laisser une action à moitié supprimée.
   async delete(id) {
     const db = getTursoClient();
     try {
-      await db.execute({
-        sql: `
-          DELETE FROM actions
-          WHERE id = ?
-        `,
-        args: [id]
-      });
+      await db.batch([
+        { sql: 'DELETE FROM entries WHERE action_id = ?', args: [id] },
+        { sql: 'DELETE FROM action_fields WHERE action_id = ?', args: [id] },
+        { sql: 'DELETE FROM actions WHERE id = ?', args: [id] },
+      ], 'write');
       return true;
     } catch (error) {
       console.error('Erreur lors de la suppression de l\'action:', error);
