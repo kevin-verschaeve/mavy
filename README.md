@@ -72,8 +72,8 @@ d'un côté et `geni` (migrations) de l'autre.
 `.gitignore` couvre déjà `.env` et `.env*.local`. Vérifiez avant tout commit que votre
 fichier n'apparaît pas dans `git status`.
 
-> En build EAS, ce ne sont pas ces variables qui sont utilisées mais les secrets EAS
-> (`TURSO_URL_PROD` / `TURSO_TOKEN_PROD`), injectés via `app.config.js` — voir
+> En build EAS, ce ne sont pas ces variables qui sont utilisées mais les variables EAS
+> `TURSO_URL` / `TURSO_AUTH_TOKEN` de l'environnement du profil, injectées via `app.config.js` — voir
 > [Build de production](#-build-de-production). Notez que le token se retrouve alors dans
 > l'APK : lisez la section [Modèle de sécurité](#-modèle-de-sécurité).
 
@@ -248,12 +248,19 @@ eas login
 
 ### Configurer les secrets Turso
 
-Le profil `production` utilise les variables d'environnement `TURSO_URL_PROD` et `TURSO_TOKEN_PROD`. Elles doivent exister côté EAS :
+Chaque profil de build lit l'environnement EAS du même nom (`preview` → `preview`,
+`production` → `production`). `app.config.js` y lit `TURSO_URL` et `TURSO_AUTH_TOKEN` : ces
+deux variables doivent exister **sous ce nom exact** dans chaque environnement buildé :
 
 ```bash
-eas env:create --name TURSO_URL_PROD --scope project
-eas env:create --name TURSO_TOKEN_PROD --scope project --type secret
+eas env:create --environment production --name TURSO_URL --value "libsql://..." --visibility secret
+eas env:create --environment production --name TURSO_AUTH_TOKEN --value "eyJ..." --visibility secret
+# idem avec --environment preview
 ```
+
+> ⚠️ N'ajoutez pas de bloc `env` du type `"TURSO_URL": "$TURSO_URL_PROD"` dans `eas.json` :
+> EAS ne remplace pas les `$VAR`, et l'APK embarquerait la chaîne `$TURSO_URL_PROD` telle
+> quelle (c'est ce qui a cassé les builds production jusqu'à la 1.2.0).
 
 ### Lancer le build
 
@@ -314,13 +321,13 @@ désormais la cause exacte dans l'alerte et l'écran d'erreur. Les deux causes
 fréquentes en production :
 
 1. **Variables Turso absentes du build.** `app.config.js` lit `TURSO_URL` /
-   `TURSO_AUTH_TOKEN`, qui pointent (via `eas.json`) vers les variables EAS
-   `TURSO_URL_PROD` / `TURSO_TOKEN_PROD`. Vérifiez qu'elles existent :
+   `TURSO_AUTH_TOKEN` dans l'environnement EAS du profil buildé. Vérifiez qu'elles
+   existent sous ce nom exact :
    ```bash
    eas env:list --environment production
    # au besoin :
-   eas env:create --environment production --name TURSO_URL_PROD --value "libsql://..."
-   eas env:create --environment production --name TURSO_TOKEN_PROD --value "eyJ..." --type secret
+   eas env:create --environment production --name TURSO_URL --value "libsql://..." --visibility secret
+   eas env:create --environment production --name TURSO_AUTH_TOKEN --value "eyJ..." --visibility secret
    ```
    Le message « Configuration Turso manquante » confirme ce cas.
 
@@ -417,7 +424,8 @@ turso db tokens create mavy
 turso db tokens invalidate mavy
 
 # 3. Mettre à jour les secrets EAS
-eas env:update --environment production --name TURSO_TOKEN_PROD
+eas env:update --environment production --name TURSO_AUTH_TOKEN
+eas env:update --environment preview --name TURSO_AUTH_TOKEN
 
 # 4. Rebuild et réinstaller : les anciens APK ne fonctionnent plus
 eas build --platform android --profile production
