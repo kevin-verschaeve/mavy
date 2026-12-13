@@ -308,15 +308,3 @@ export async function getNotificationStatus() {
     return status;
   }
 }
-
-/** Annule toutes les notifications programmées (changement de profil, par ex.). */
-export async function cancelAll() {
-  const Notifications = getModule();
-  if (!Notifications) return;
-
-  try {
-    await Notifications.cancelAllScheduledNotificationsAsync();
-  } catch (error) {
-    console.warn('Annulation des rappels impossible', error);
-  }
-}

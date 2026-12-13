@@ -13,9 +13,8 @@ import { colors, gradients, spacing, typography, borderRadius, touchTargets, sha
  *   onBack       (function) – back button handler; null = no back button
  *   onAdd        (function) – add button handler; null = no add button
  *   addOpen      (boolean)  – show × instead of + in the add button
- *   extended     (boolean)  – HomeScreen layout (large title, rounded bottom, profile chip)
- *   profile      (object)   – { name, onPress } profile chip (extended only)
- *   onInfo       (function) – « À propos » chip next to the profile (extended only)
+ *   extended     (boolean)  – HomeScreen layout (large title, rounded bottom, info chip)
+ *   onInfo       (function) – « À propos » chip under the title (extended only)
  */
 export default function Header({
   title,
@@ -25,7 +24,6 @@ export default function Header({
   onAdd = null,
   addOpen = false,
   extended = false,
-  profile = null,
   onInfo = null,
 }) {
   const gradientColors = __DEV__ ? ['#064e3b', '#065f46'] : gradients.night;
@@ -92,19 +90,9 @@ export default function Header({
                 <DevBadge />
               </View>
               <View style={styles.chipsRow}>
-                {profile && (
-                  <TouchableOpacity
-                    style={styles.profileButton}
-                    onPress={profile.onPress}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="person-circle-outline" size={16} color={colors.textInverse} />
-                    <Text style={styles.profileButtonText}>{profile.name}</Text>
-                  </TouchableOpacity>
-                )}
                 {onInfo && (
                   <TouchableOpacity
-                    style={[styles.profileButton, profile && styles.chipSpacing]}
+                    style={styles.chipButton}
                     onPress={onInfo}
                     activeOpacity={0.7}
                     accessibilityLabel="À propos"
@@ -193,10 +181,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  chipSpacing: {
-    marginLeft: spacing.sm,
-  },
-  profileButton: {
+  chipButton: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: spacing.sm,
@@ -205,12 +190,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.15)',
     borderRadius: borderRadius.md,
     alignSelf: 'flex-start',
-  },
-  profileButtonText: {
-    fontSize: typography.sizes.sm,
-    color: colors.textInverse,
-    marginLeft: spacing.xs,
-    fontWeight: typography.weights.medium,
   },
   addButtonLarge: {
     ...shadows.primary,

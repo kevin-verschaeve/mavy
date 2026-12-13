@@ -13,7 +13,7 @@ const ENTER_OFFSET = 24;
  * Snackbar de confirmation, ancré en bas d'écran.
  *
  * Le bas est la seule zone libre de contrôles : tous les boutons d'action
- * (+, ×, retour, profil) vivent dans le Header. Un toast en haut recouvrait
+ * (+, ×, retour, à propos) vivent dans le Header. Un toast en haut recouvrait
  * le bouton + et débordait sous la status bar.
  *
  * Un seul message à la fois : pour des confirmations de 3s, empiler ne fait

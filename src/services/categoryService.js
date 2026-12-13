@@ -1,20 +1,17 @@
 import { getTursoClient } from '../config/turso';
-import { getCurrentUserId } from './userService';
+
+// La colonne `categories.user_id` (NOT NULL) date de l'époque des profils.
+// L'app n'en a plus, mais la base garde la colonne : les nouvelles catégories
+// sont rattachées à l'utilisateur 1, et la lecture ne filtre plus dessus.
+const DEFAULT_USER_ID = 1;
 
 export const categoryService = {
-  // Récupérer toutes les catégories de l'utilisateur actuel
+  // Récupérer toutes les catégories
   async getAll() {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       const result = await db.execute({
-        sql: 'SELECT * FROM categories WHERE user_id = ? ORDER BY name',
-        args: [userId]
+        sql: 'SELECT * FROM categories ORDER BY name'
       });
       return result.rows;
     } catch (error) {
@@ -23,19 +20,13 @@ export const categoryService = {
     }
   },
 
-  // Créer une nouvelle catégorie pour l'utilisateur actuel
+  // Créer une nouvelle catégorie
   async create(name, icon = null, color = null) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       const result = await db.execute({
         sql: 'INSERT INTO categories (user_id, name, icon, color) VALUES (?, ?, ?, ?)',
-        args: [userId, name, icon, color]
+        args: [DEFAULT_USER_ID, name, icon, color]
       });
       // libsql renvoie un BigInt : non sérialisable dans les params de navigation
       return Number(result.lastInsertRowid);
@@ -45,25 +36,19 @@ export const categoryService = {
     }
   },
 
-  // Mettre à jour une catégorie (seulement si elle appartient à l'utilisateur)
+  // Mettre à jour une catégorie
   async update(id, name, icon = undefined) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       if (icon !== undefined) {
         await db.execute({
-          sql: 'UPDATE categories SET name = ?, icon = ? WHERE id = ? AND user_id = ?',
-          args: [name, icon, id, userId]
+          sql: 'UPDATE categories SET name = ?, icon = ? WHERE id = ?',
+          args: [name, icon, id]
         });
       } else {
         await db.execute({
-          sql: 'UPDATE categories SET name = ? WHERE id = ? AND user_id = ?',
-          args: [name, id, userId]
+          sql: 'UPDATE categories SET name = ? WHERE id = ?',
+          args: [name, id]
         });
       }
       return true;
@@ -73,19 +58,13 @@ export const categoryService = {
     }
   },
 
-  // Supprimer une catégorie (seulement si elle appartient à l'utilisateur)
+  // Supprimer une catégorie
   async delete(id) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       await db.execute({
-        sql: 'DELETE FROM categories WHERE id = ? AND user_id = ?',
-        args: [id, userId]
+        sql: 'DELETE FROM categories WHERE id = ?',
+        args: [id]
       });
       return true;
     } catch (error) {

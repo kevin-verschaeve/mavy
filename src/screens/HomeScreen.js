@@ -12,8 +12,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { categoryService } from '../services/categoryService';
-import { getCurrentUser, clearCurrentUser } from '../services/userService';
-import { useUser } from '../contexts/UserContext';
 import { useToast } from '../components/Toast';
 import Loading from '../components/Loading';
 import SearchBar from '../components/SearchBar';
@@ -45,22 +43,14 @@ export default function HomeScreen({ navigation }) {
   const [editIcon, setEditIcon] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showIconPickerForEdit, setShowIconPickerForEdit] = useState(false);
-  const [currentUser, setCurrentUser] = useState(null);
   const [menuCategory, setMenuCategory] = useState(null);
   const editNameRef = useRef(null);
 
   const { showToast } = useToast();
-  const { refreshUser } = useUser();
 
   useEffect(() => {
     loadCategories();
-    loadCurrentUser();
   }, []);
-
-  const loadCurrentUser = async () => {
-    const user = await getCurrentUser();
-    setCurrentUser(user);
-  };
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
@@ -176,24 +166,6 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  const handleChangeProfile = () => {
-    Alert.alert(
-      'Changer de profil',
-      'Voulez-vous vraiment changer de profil ?',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Changer',
-          onPress: async () => {
-            await clearCurrentUser();
-            // Rafraîchir le contexte utilisateur pour revenir à l'écran de sélection
-            await refreshUser();
-          }
-        }
-      ]
-    );
-  };
-
   const getCategoryColor = (index) => {
     return categoryColors[index % categoryColors.length];
   };
@@ -261,7 +233,6 @@ export default function HomeScreen({ navigation }) {
         onAdd={() => setShowAddForm(!showAddForm)}
         addOpen={showAddForm}
         extended
-        profile={currentUser ? { name: currentUser.name, onPress: handleChangeProfile } : null}
         onInfo={() => navigation.navigate('About')}
       />
 

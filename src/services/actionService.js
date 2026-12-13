@@ -1,26 +1,19 @@
 import { getTursoClient } from '../config/turso';
-import { getCurrentUserId } from './userService';
 import { entrySatisfiesReminderDate } from '../utils/dateUtils';
 
 export const actionService = {
-  // Récupérer toutes les actions d'une catégorie (filtrées par user_id via la catégorie)
+  // Récupérer toutes les actions d'une catégorie
   async getByCategory(categoryId) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       const result = await db.execute({
         sql: `
           SELECT a.* FROM actions a
           JOIN categories c ON a.category_id = c.id
-          WHERE a.category_id = ? AND c.user_id = ?
+          WHERE a.category_id = ?
           ORDER BY a.name
         `,
-        args: [categoryId, userId]
+        args: [categoryId]
       });
       return result.rows;
     } catch (error) {
@@ -29,18 +22,12 @@ export const actionService = {
     }
   },
 
-  // Récupérer, en une seule requête, toutes les actions à rappel de l'utilisateur
+  // Récupérer, en une seule requête, toutes les actions à rappel
   // avec leur dernière entrée. Sert à planifier les notifications sans parcourir
   // catégorie par catégorie (cf. le N+1 de `getByCategory` + `getLastEntry`).
   // Chaque ligne porte aussi le nom de la catégorie, pour le corps de la notif.
   async getAllWithReminders() {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       const result = await db.execute({
         sql: `
@@ -56,12 +43,10 @@ export const actionService = {
           FROM actions a
           JOIN categories c ON a.category_id = c.id
           LEFT JOIN entries e ON e.action_id = a.id
-          WHERE c.user_id = ?
-            AND (a.reminder_date IS NOT NULL OR a.reminder_interval_days IS NOT NULL)
+          WHERE (a.reminder_date IS NOT NULL OR a.reminder_interval_days IS NOT NULL)
           GROUP BY a.id
           ORDER BY a.name
-        `,
-        args: [userId]
+        `
       });
       return result.rows;
     } catch (error) {
@@ -70,24 +55,18 @@ export const actionService = {
     }
   },
 
-  // Créer une nouvelle action (la catégorie doit appartenir à l'utilisateur)
+  // Créer une nouvelle action
   async create(categoryId, name, isConfigurable = false, reminderIntervalDays = null, reminderWarnDays = null, reminderDate = null) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
-      // Vérifier que la catégorie appartient à l'utilisateur
+      // Vérifier que la catégorie existe
       const categoryCheck = await db.execute({
-        sql: 'SELECT id FROM categories WHERE id = ? AND user_id = ?',
-        args: [categoryId, userId]
+        sql: 'SELECT id FROM categories WHERE id = ?',
+        args: [categoryId]
       });
 
       if (categoryCheck.rows.length === 0) {
-        throw new Error('Catégorie non trouvée ou accès non autorisé');
+        throw new Error('Catégorie non trouvée');
       }
 
       // Les deux modes de rappel sont exclusifs : une date fixe annule l'intervalle
@@ -105,23 +84,16 @@ export const actionService = {
     }
   },
 
-  // Récupérer une action par ID (filtrée par user_id)
+  // Récupérer une action par ID
   async getById(id) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       const result = await db.execute({
         sql: `
           SELECT a.* FROM actions a
-          JOIN categories c ON a.category_id = c.id
-          WHERE a.id = ? AND c.user_id = ?
+          WHERE a.id = ?
         `,
-        args: [id, userId]
+        args: [id]
       });
       return result.rows[0] || null;
     } catch (error) {
@@ -130,25 +102,17 @@ export const actionService = {
     }
   },
 
-  // Mettre à jour une action (seulement si elle appartient à l'utilisateur via sa catégorie)
+  // Mettre à jour une action
   async update(id, name) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       await db.execute({
         sql: `
           UPDATE actions
           SET name = ?
-          WHERE id = ? AND category_id IN (
-            SELECT id FROM categories WHERE user_id = ?
-          )
+          WHERE id = ?
         `,
-        args: [name, id, userId]
+        args: [name, id]
       });
       return true;
     } catch (error) {
@@ -160,12 +124,6 @@ export const actionService = {
   // Mettre à jour le rappel d'une action (périodique ou date fixe, jamais les deux)
   async updateReminder(id, intervalDays, warnDays, reminderDate = null) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       // Les deux modes de rappel sont exclusifs : une date fixe annule l'intervalle
       const finalIntervalDays = reminderDate ? null : intervalDays;
@@ -174,11 +132,9 @@ export const actionService = {
         sql: `
           UPDATE actions
           SET reminder_interval_days = ?, reminder_warn_days = ?, reminder_date = ?
-          WHERE id = ? AND category_id IN (
-            SELECT id FROM categories WHERE user_id = ?
-          )
+          WHERE id = ?
         `,
-        args: [finalIntervalDays, warnDays, reminderDate, id, userId]
+        args: [finalIntervalDays, warnDays, reminderDate, id]
       });
       return true;
     } catch (error) {
@@ -207,22 +163,14 @@ export const actionService = {
   // rendre réversible demanderait de conserver la date et d'ajouter un flag `consumed`.
   async clearReminderDate(id) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       await db.execute({
         sql: `
           UPDATE actions
           SET reminder_date = NULL, reminder_warn_days = NULL
-          WHERE id = ? AND category_id IN (
-            SELECT id FROM categories WHERE user_id = ?
-          )
+          WHERE id = ?
         `,
-        args: [id, userId]
+        args: [id]
       });
       return true;
     } catch (error) {
@@ -231,24 +179,16 @@ export const actionService = {
     }
   },
 
-  // Supprimer une action (seulement si elle appartient à l'utilisateur via sa catégorie)
+  // Supprimer une action
   async delete(id) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       await db.execute({
         sql: `
           DELETE FROM actions
-          WHERE id = ? AND category_id IN (
-            SELECT id FROM categories WHERE user_id = ?
-          )
+          WHERE id = ?
         `,
-        args: [id, userId]
+        args: [id]
       });
       return true;
     } catch (error) {

@@ -1,6 +1,6 @@
 /**
  * Page « À propos » : version, installation, état des rappels, statistiques
- * du profil et journal des versions.
+ * et journal des versions.
  *
  * L'état des rappels y figure car des notifications coupées dans les réglages
  * système sont, sinon, totalement invisibles depuis l'app.
@@ -189,7 +189,7 @@ export default function AboutScreen({ navigation }) {
           )}
         </Section>
 
-        {/* Statistiques du profil */}
+        {/* Statistiques */}
         <Section title="Votre mémoire" icon="albums-outline">
           {statsError ? (
             <Text style={styles.muted}>Statistiques indisponibles (connexion ?)</Text>
@@ -267,7 +267,7 @@ export default function AboutScreen({ navigation }) {
           ))}
         </Section>
 
-        <Text style={styles.footer}>Fait avec soin pour Kevin et Fanny</Text>
+        <Text style={styles.footer}>Prout.</Text>
       </ScrollView>
     </View>
   );

@@ -1,12 +1,11 @@
 /**
  * Informations affichées sur la page « À propos » : version, installation,
- * environnement et statistiques du profil courant.
+ * environnement et statistiques.
  */
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { isRunningInExpoGo } from 'expo';
 import { getTursoClient } from '../config/turso';
-import { getCurrentUserId } from './userService';
 import changelog from '../constants/changelog.json';
 
 /** Le journal des versions, de la plus récente à la plus ancienne. */
@@ -86,34 +85,23 @@ export async function getAppInfo() {
 }
 
 /**
- * Statistiques du profil courant, en une requête.
+ * Statistiques globales, en une requête.
  * @returns {Promise<{categories: number, actions: number, reminders: number,
  *   entries: number, firstEntryAt: string|null}>}
  */
 export async function getStats() {
   const db = getTursoClient();
-  const userId = await getCurrentUserId();
-  if (!userId) {
-    throw new Error('Aucun utilisateur sélectionné');
-  }
 
   const result = await db.execute({
     sql: `
       SELECT
-        (SELECT COUNT(*) FROM categories WHERE user_id = ?) AS categories,
-        (SELECT COUNT(*) FROM actions a JOIN categories c ON a.category_id = c.id
-          WHERE c.user_id = ?) AS actions,
-        (SELECT COUNT(*) FROM actions a JOIN categories c ON a.category_id = c.id
-          WHERE c.user_id = ?
-            AND (a.reminder_date IS NOT NULL OR a.reminder_interval_days IS NOT NULL)) AS reminders,
-        (SELECT COUNT(*) FROM entries e JOIN actions a ON e.action_id = a.id
-          JOIN categories c ON a.category_id = c.id WHERE c.user_id = ?) AS entries,
-        (SELECT MIN(e.created_at) FROM entries e JOIN actions a ON e.action_id = a.id
-          JOIN categories c ON a.category_id = c.id WHERE c.user_id = ?) AS first_entry_at
+        (SELECT COUNT(*) FROM categories) AS categories,
+        (SELECT COUNT(*) FROM actions) AS actions,
+        (SELECT COUNT(*) FROM actions
+          WHERE reminder_date IS NOT NULL OR reminder_interval_days IS NOT NULL) AS reminders,
+        (SELECT COUNT(*) FROM entries) AS entries,
+        (SELECT MIN(created_at) FROM entries) AS first_entry_at
     `,
-    // Un `?` par sous-requête : les paramètres numérotés (`?1`) ne sont pas
-    // garantis par tous les transports libsql.
-    args: [userId, userId, userId, userId, userId],
   });
 
   const row = result.rows[0] ?? {};

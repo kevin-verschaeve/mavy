@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 // Configuration Turso (utilise HTTPS pour compatibilité React Native)
 //
 // SÉCURITÉ : ce token est embarqué en clair dans le bundle JS, donc extractible
-// de l'APK. Il donne un accès lecture/écriture complet à la base des deux profils.
+// de l'APK. Il donne un accès lecture/écriture complet à toute la base.
 // C'est un risque assumé (app familiale privée, données sans enjeu) et non un oubli.
 // Voir la section « Modèle de sécurité » du README : ce qui rendrait ce choix
 // caduc, et la procédure de rotation du token en cas de fuite d'un APK.

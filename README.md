@@ -382,7 +382,7 @@ SELECT * FROM entries ORDER BY created_at DESC LIMIT 10;
 
 `app.config.js` injecte `TURSO_URL` / `TURSO_AUTH_TOKEN` dans `extra`, qui finit dans le
 bundle JavaScript. Quiconque récupère l'APK peut en extraire le token et obtient alors un
-accès **lecture et écriture complet** à la base — donc aux données des deux profils.
+accès **lecture et écriture complet** à la base — donc à toutes les données.
 
 Il n'y a pas de moyen de cacher un secret dans une app mobile : toute valeur nécessaire au
 client peut être extraite du binaire. Seul un backend proxy détenant le token supprimerait
@@ -402,7 +402,7 @@ Si l'une de ces situations se présente, il faut passer à un backend proxy :
 
 - l'APK est publié sur un store ou diffusé hors du cercle familial ;
 - des données sensibles (santé, finances, identifiants) sont ajoutées à l'app ;
-- le nombre de profils dépasse le cadre familial.
+- le nombre d'utilisateurs dépasse le cadre familial.
 
 ### Rotation du token
 

@@ -9,7 +9,6 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import {
-  cancelAll,
   configureNotificationHandler,
   rescheduleAll,
 } from '../services/notificationService';
@@ -17,20 +16,10 @@ import { registerBackgroundRefresh } from '../services/backgroundRefresh';
 
 configureNotificationHandler();
 
-/**
- * @param {number|null} userId - Le profil courant ; les rappels lui sont propres
- */
-export function useReminderNotifications(userId) {
+export function useReminderNotifications() {
   const appState = useRef(AppState.currentState);
 
   useEffect(() => {
-    // Retour à l'écran de sélection : les rappels du profil quitté ne doivent
-    // pas continuer à sonner sur celui qui suit.
-    if (!userId) {
-      cancelAll().catch(() => {});
-      return;
-    }
-
     let cancelled = false;
 
     const sync = () => {
@@ -55,5 +44,5 @@ export function useReminderNotifications(userId) {
       cancelled = true;
       subscription.remove();
     };
-  }, [userId]);
+  }, []);
 }

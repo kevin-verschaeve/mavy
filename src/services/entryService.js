@@ -1,5 +1,4 @@
 import { getTursoClient } from '../config/turso';
-import { getCurrentUserId } from './userService';
 
 export const entryService = {
   // Créer une nouvelle entrée (quand on clique sur un bouton d'action).
@@ -7,25 +6,18 @@ export const entryService = {
   // absent, la base applique son défaut `DATE('now')`.
   async create(actionId, notes = '', fieldValues = null, createdAt = null) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
-      // Vérifier que l'action appartient à l'utilisateur
+      // Vérifier que l'action existe
       const actionCheck = await db.execute({
         sql: `
           SELECT a.id FROM actions a
-          JOIN categories c ON a.category_id = c.id
-          WHERE a.id = ? AND c.user_id = ?
+          WHERE a.id = ?
         `,
-        args: [actionId, userId]
+        args: [actionId]
       });
 
       if (actionCheck.rows.length === 0) {
-        throw new Error('Action non trouvée ou accès non autorisé');
+        throw new Error('Action non trouvée');
       }
 
       const fieldValuesJson = fieldValues ? JSON.stringify(fieldValues) : null;
@@ -54,12 +46,6 @@ export const entryService = {
   // page à l'autre et une entrée peut être sautée ou dupliquée à la jointure.
   async getByAction(actionId, { limit = 30, offset = 0 } = {}) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       const result = await db.execute({
         sql: `
@@ -75,11 +61,11 @@ export const entryService = {
           FROM entries e
           JOIN actions a ON e.action_id = a.id
           JOIN categories c ON a.category_id = c.id
-          WHERE e.action_id = ? AND c.user_id = ?
+          WHERE e.action_id = ?
           ORDER BY e.created_at DESC, e.id DESC
           LIMIT ? OFFSET ?
         `,
-        args: [actionId, userId, limit, offset]
+        args: [actionId, limit, offset]
       });
       return result.rows;
     } catch (error) {
@@ -92,12 +78,6 @@ export const entryService = {
   // qu'une page, mais affiche le total dans son en-tête.
   async countByAction(actionId) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       const result = await db.execute({
         sql: `
@@ -105,9 +85,9 @@ export const entryService = {
           FROM entries e
           JOIN actions a ON e.action_id = a.id
           JOIN categories c ON a.category_id = c.id
-          WHERE e.action_id = ? AND c.user_id = ?
+          WHERE e.action_id = ?
         `,
-        args: [actionId, userId]
+        args: [actionId]
       });
       return Number(result.rows[0]?.total ?? 0);
     } catch (error) {
@@ -119,12 +99,6 @@ export const entryService = {
   // Mettre à jour une entrée (modification de la date)
   async update(id, newDate) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       // Convertir la date en format YYYY-MM-DD
       const dateOnly = newDate.split('T')[0];
@@ -133,13 +107,9 @@ export const entryService = {
         sql: `
           UPDATE entries
           SET created_at = ?
-          WHERE id = ? AND action_id IN (
-            SELECT a.id FROM actions a
-            JOIN categories c ON a.category_id = c.id
-            WHERE c.user_id = ?
-          )
+          WHERE id = ?
         `,
-        args: [dateOnly, id, userId]
+        args: [dateOnly, id]
       });
       return true;
     } catch (error) {
@@ -151,25 +121,15 @@ export const entryService = {
   // Mettre à jour les valeurs des champs configurables d'une entrée
   async updateFieldValues(id, fieldValues) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       const fieldValuesJson = fieldValues ? JSON.stringify(fieldValues) : null;
       await db.execute({
         sql: `
           UPDATE entries
           SET field_values = ?
-          WHERE id = ? AND action_id IN (
-            SELECT a.id FROM actions a
-            JOIN categories c ON a.category_id = c.id
-            WHERE c.user_id = ?
-          )
+          WHERE id = ?
         `,
-        args: [fieldValuesJson, id, userId]
+        args: [fieldValuesJson, id]
       });
       return true;
     } catch (error) {
@@ -181,23 +141,13 @@ export const entryService = {
   // Supprimer une entrée
   async delete(id) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       await db.execute({
         sql: `
           DELETE FROM entries
-          WHERE id = ? AND action_id IN (
-            SELECT a.id FROM actions a
-            JOIN categories c ON a.category_id = c.id
-            WHERE c.user_id = ?
-          )
+          WHERE id = ?
         `,
-        args: [id, userId]
+        args: [id]
       });
       return true;
     } catch (error) {
@@ -214,12 +164,6 @@ export const entryService = {
   // cartes : `{ [actionId]: { created_at } | null }`.
   async getLastEntriesByCategory(categoryId) {
     const db = getTursoClient();
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      throw new Error('Aucun utilisateur sélectionné');
-    }
-
     try {
       const result = await db.execute({
         sql: `
@@ -229,10 +173,10 @@ export const entryService = {
           FROM actions a
           JOIN categories c ON a.category_id = c.id
           LEFT JOIN entries e ON e.action_id = a.id
-          WHERE a.category_id = ? AND c.user_id = ?
+          WHERE a.category_id = ?
           GROUP BY a.id
         `,
-        args: [categoryId, userId]
+        args: [categoryId]
       });
 
       const byAction = {};
