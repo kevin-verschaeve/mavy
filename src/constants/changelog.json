@@ -7,7 +7,9 @@
       "La permission de notification est demandée sur Android 13+",
       "Nouveau logo « Historique »",
       "Passage à Expo SDK 58",
-      "Plus de profils : toutes les catégories sont partagées"
+      "Plus de profils : toutes les catégories sont partagées",
+      "Une action peut être supprimée même si elle a déjà des entrées",
+      "Les rappels sont reprogrammés dès qu'un rappel ou une entrée est modifié"
     ]
   },
   {
