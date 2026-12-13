@@ -140,10 +140,12 @@ Puis :
 git add src/constants/changelog.json
 git commit -m "Release <version>"   # + les lignes d'attribution demandées dans la session
 git tag -a "v<version>" -m "Release <version>"
+git push && git push origin "v<version>"
 ```
 
-Ne pousse ni le commit ni le tag : EAS build depuis le dépôt local. Propose le push dans le
-récapitulatif final.
+Pousse le commit et le tag sans demander : l'utilisateur l'a autorisé une fois pour toutes
+pour ce skill. Si le push échoue (rejet, branche en retard…), montre l'erreur et continue
+quand même vers le build : EAS build depuis le dépôt local, le push pourra être refait ensuite.
 
 ### 7. Rappel des migrations
 
@@ -171,4 +173,4 @@ Termine par :
 - l'entrée ajoutée au changelog
 - les commits écartés, en une ligne (pour que l'utilisateur voie ce qui n'a pas été retenu)
 - l'URL du build EAS
-- la commande pour pousser : `git push && git push origin v<version>`
+- le résultat du push (ou l'erreur et la commande à relancer : `git push && git push origin v<version>`)
