@@ -1,8 +1,12 @@
+// La version vient du journal des versions : ajouter une entrée en tête de
+// `changelog.json` suffit à la faire évoluer, et la page « À propos » suit.
+const changelog = require('./src/constants/changelog.json');
+
 export default {
   expo: {
     name: 'mavy',
     slug: 'mavy',
-    version: '1.0.0',
+    version: changelog[0].version,
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',

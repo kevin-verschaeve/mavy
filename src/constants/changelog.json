@@ -1,0 +1,31 @@
+[
+  {
+    "version": "1.2.0",
+    "date": "2026-12-13",
+    "changes": [
+      "Nouvelle page « À propos » : version, installation, état des rappels",
+      "La permission de notification est demandée sur Android 13+",
+      "Nouveau logo « Historique »",
+      "Passage à Expo SDK 58"
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-08-18",
+    "changes": [
+      "Rappels périodiques ou à date fixe, avec fenêtre d'alerte",
+      "Notifications de rappel à 9h, rafraîchies en arrière-plan",
+      "Temps écoulé entre les entrées de l'historique",
+      "Nouvelle icône d'application"
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-02-19",
+    "changes": [
+      "Catégories, actions et historique des entrées",
+      "Profils Kevin et Fanny",
+      "Icônes de catégories"
+    ]
+  }
+]

@@ -15,6 +15,7 @@ import { colors, gradients, spacing, typography, borderRadius, touchTargets, sha
  *   addOpen      (boolean)  – show × instead of + in the add button
  *   extended     (boolean)  – HomeScreen layout (large title, rounded bottom, profile chip)
  *   profile      (object)   – { name, onPress } profile chip (extended only)
+ *   onInfo       (function) – « À propos » chip next to the profile (extended only)
  */
 export default function Header({
   title,
@@ -25,6 +26,7 @@ export default function Header({
   addOpen = false,
   extended = false,
   profile = null,
+  onInfo = null,
 }) {
   const gradientColors = __DEV__ ? ['#064e3b', '#065f46'] : gradients.night;
 
@@ -89,16 +91,29 @@ export default function Header({
                 <CountBadge />
                 <DevBadge />
               </View>
-              {profile && (
-                <TouchableOpacity
-                  style={styles.profileButton}
-                  onPress={profile.onPress}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons name="person-circle-outline" size={16} color={colors.textInverse} />
-                  <Text style={styles.profileButtonText}>{profile.name}</Text>
-                </TouchableOpacity>
-              )}
+              <View style={styles.chipsRow}>
+                {profile && (
+                  <TouchableOpacity
+                    style={styles.profileButton}
+                    onPress={profile.onPress}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons name="person-circle-outline" size={16} color={colors.textInverse} />
+                    <Text style={styles.profileButtonText}>{profile.name}</Text>
+                  </TouchableOpacity>
+                )}
+                {onInfo && (
+                  <TouchableOpacity
+                    style={[styles.profileButton, profile && styles.chipSpacing]}
+                    onPress={onInfo}
+                    activeOpacity={0.7}
+                    accessibilityLabel="À propos"
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="information-circle-outline" size={16} color={colors.textInverse} />
+                  </TouchableOpacity>
+                )}
+              </View>
             </View>
             <AddButton />
           </View>
@@ -173,6 +188,13 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.xxxl,
     fontWeight: typography.weights.bold,
     color: colors.textInverse,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  chipSpacing: {
+    marginLeft: spacing.sm,
   },
   profileButton: {
     flexDirection: 'row',

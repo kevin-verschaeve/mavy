@@ -262,6 +262,7 @@ export default function HomeScreen({ navigation }) {
         addOpen={showAddForm}
         extended
         profile={currentUser ? { name: currentUser.name, onPress: handleChangeProfile } : null}
+        onInfo={() => navigation.navigate('About')}
       />
 
       {/* Contenu principal */}

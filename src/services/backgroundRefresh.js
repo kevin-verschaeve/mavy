@@ -89,3 +89,18 @@ export async function registerBackgroundRefresh() {
     return false;
   }
 }
+
+/**
+ * Indique si la tâche de rafraîchissement est connue de l'OS (page « À propos »).
+ * @returns {Promise<boolean|null>} - `null` si les modules natifs manquent
+ */
+export async function isBackgroundRefreshRegistered() {
+  const loaded = getModules();
+  if (!loaded) return null;
+
+  try {
+    return await loaded.TaskManager.isTaskRegisteredAsync(BACKGROUND_REFRESH_TASK);
+  } catch (error) {
+    return null;
+  }
+}

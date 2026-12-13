@@ -273,6 +273,42 @@ export function requestReschedule() {
   }, 500);
 }
 
+/**
+ * État des rappels, pour la page « À propos » : sans lui, des notifications
+ * coupées dans les réglages système restent invisibles depuis l'app.
+ * @returns {Promise<{available: boolean, granted: boolean, canAskAgain: boolean,
+ *   scheduledCount: number, nextDate: Date|null}>}
+ */
+export async function getNotificationStatus() {
+  const Notifications = getModule();
+  const status = { available: false, granted: false, canAskAgain: false, scheduledCount: 0, nextDate: null };
+  if (!Notifications) return status;
+
+  try {
+    const permissions = await Notifications.getPermissionsAsync();
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    // Le trigger relu n'a pas toujours la même forme selon la plateforme :
+    // `value` (Android) ou `date`, en millisecondes ou en `Date`.
+    const dates = scheduled
+      .map((n) => n.trigger?.value ?? n.trigger?.date)
+      .filter((d) => d != null)
+      .map((d) => new Date(d))
+      .filter((d) => !Number.isNaN(d.getTime()))
+      .sort((a, b) => a - b);
+
+    return {
+      available: true,
+      granted: Boolean(permissions.granted || permissions.status === 'granted'),
+      canAskAgain: Boolean(permissions.canAskAgain),
+      scheduledCount: scheduled.length,
+      nextDate: dates[0] ?? null,
+    };
+  } catch (error) {
+    console.warn('État des notifications indisponible', error);
+    return status;
+  }
+}
+
 /** Annule toutes les notifications programmées (changement de profil, par ex.). */
 export async function cancelAll() {
   const Notifications = getModule();
