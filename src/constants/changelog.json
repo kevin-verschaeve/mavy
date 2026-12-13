@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.2.2",
+    "date": "2026-12-13",
+    "changes": [
+      "Correction du plantage au lancement de l'application"
+    ]
+  },
+  {
     "version": "1.2.1",
     "date": "2026-12-13",
     "changes": [
