@@ -28,7 +28,9 @@ export default {
     plugins: [
       '@react-native-community/datetimepicker',
       'expo-notifications',
-      'expo-background-task'
+      'expo-background-task',
+      'expo-font',
+      'expo-status-bar'
     ],
     extra: {
       eas: {
