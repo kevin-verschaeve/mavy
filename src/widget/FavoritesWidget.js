@@ -5,12 +5,13 @@ import { formatRelativeDate } from '../utils/dateUtils';
 // Un widget n'a pas de scroll : on borne la liste à ce qui tient dans une taille standard.
 export const MAX_WIDGET_FAVORITES = 6;
 
+// Reprend la palette « Clair & calme » de l'app (src/constants/theme.js)
 const COLORS = {
-  background: '#fafaf9',
+  background: '#f7f7f5',
   surface: '#ffffff',
-  text: '#1c1917',
-  muted: '#78716c',
-  primary: '#6366f1',
+  text: '#18181b',
+  muted: '#71717a',
+  primary: '#0f766e',
 };
 
 export function FavoritesWidget({ favorites, error }) {
@@ -74,7 +75,7 @@ export function FavoritesWidget({ favorites, error }) {
                 />
               </FlexWidget>
               <TextWidget
-                text={configurable ? '+' : '✓'}
+                text="✓"
                 style={{ fontSize: 20, fontWeight: 'bold', color: COLORS.primary }}
               />
             </FlexWidget>

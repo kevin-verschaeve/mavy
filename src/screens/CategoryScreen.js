@@ -3,7 +3,7 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
+  SectionList,
   TextInput,
   TouchableOpacity,
   Alert,
@@ -238,6 +238,44 @@ export default function CategoryScreen({ route, navigation }) {
       })
       .map(({ action }) => action);
   }, [filteredActions, lastEntries]);
+
+  // Statut de chaque action, calculé une fois pour le découpage en sections
+  // et le résumé de l'en-tête.
+  const statusById = useMemo(() => {
+    const map = {};
+    for (const action of actions) {
+      map[action.id] = computeReminder(action, lastEntries[action.id]).status;
+    }
+    return map;
+  }, [actions, lastEntries]);
+
+  const isUrgent = (action) => {
+    const status = statusById[action.id];
+    return status === 'overdue' || status === 'warning';
+  };
+
+  // « À faire » (en retard ou bientôt) puis « À jour ». Sans action urgente,
+  // une seule section sans titre : la liste reste simple.
+  const sections = useMemo(() => {
+    const urgent = sortedActions.filter(isUrgent);
+    const calm = sortedActions.filter((a) => !isUrgent(a));
+    // Liste vide : aucune section, pour que ListEmptyComponent s'affiche
+    if (urgent.length === 0) return calm.length ? [{ key: 'all', title: null, data: calm }] : [];
+    return [
+      { key: 'urgent', title: 'À faire', urgent: true, data: urgent },
+      { key: 'calm', title: 'À jour', data: calm },
+    ].filter((section) => section.data.length > 0);
+  }, [sortedActions, statusById]);
+
+  const overdueCount = actions.filter((a) => statusById[a.id] === 'overdue').length;
+  const headerMeta = (
+    <Text style={styles.headerMeta}>
+      {actions.length} {actions.length > 1 ? 'actions' : 'action'}
+      {overdueCount > 0 && (
+        <Text style={styles.headerMetaAlert}> · {overdueCount} en retard</Text>
+      )}
+    </Text>
+  );
 
   const resetAddForm = () => {
     setNewActionName('');
@@ -578,7 +616,7 @@ export default function CategoryScreen({ route, navigation }) {
       <Header
         title={categoryName}
         subtitle={archived ? 'Catégorie archivée' : null}
-        count={actions.length}
+        meta={headerMeta}
         onBack={() => navigation.goBack()}
         onAdd={() => setShowAddForm(!showAddForm)}
         addOpen={showAddForm}
@@ -775,10 +813,16 @@ export default function CategoryScreen({ route, navigation }) {
       </Modal>
 
       <Pressable style={styles.listContainer} onPress={handleOutsidePress}>
-        <FlatList
-          data={sortedActions}
+        <SectionList
+          sections={sections}
           renderItem={renderAction}
           keyExtractor={(item) => item.id.toString()}
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section }) => section.title ? (
+            <Text style={[styles.sectionTitle, section.urgent && styles.sectionTitleUrgent]}>
+              {section.title}
+            </Text>
+          ) : null}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
@@ -988,8 +1032,30 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.bold,
   },
   list: {
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
     paddingBottom: spacing.huge,
+  },
+  headerMeta: {
+    marginTop: 2,
+    fontSize: typography.sizes.sm,
+    color: colors.textSecondary,
+  },
+  headerMetaAlert: {
+    color: colors.dangerDark,
+    fontWeight: typography.weights.semibold,
+  },
+  sectionTitle: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs,
+    marginHorizontal: spacing.xl,
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.bold,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  sectionTitleUrgent: {
+    color: colors.dangerDark,
   },
   emptyContainer: {
     alignItems: 'center',
@@ -1039,7 +1105,7 @@ const styles = StyleSheet.create({
   },
   presetChipSelected: {
     borderColor: colors.primary,
-    backgroundColor: colors.primaryLight,
+    backgroundColor: colors.primary,
   },
   presetChipText: {
     fontSize: typography.sizes.sm,
@@ -1047,7 +1113,7 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.medium,
   },
   presetChipTextSelected: {
-    color: colors.primary,
+    color: colors.textInverse,
     fontWeight: typography.weights.semibold,
   },
   customInputRow: {
