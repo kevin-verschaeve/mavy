@@ -1,0 +1,2 @@
+ALTER TABLE categories ADD COLUMN archived_at DATE DEFAULT NULL;
+ALTER TABLE actions ADD COLUMN archived_at DATE DEFAULT NULL;

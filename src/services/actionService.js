@@ -2,7 +2,7 @@ import { getTursoClient } from '../config/turso';
 import { entrySatisfiesReminderDate } from '../utils/dateUtils';
 
 export const actionService = {
-  // Récupérer toutes les actions d'une catégorie
+  // Récupérer les actions actives d'une catégorie (les archivées sont exclues)
   async getByCategory(categoryId) {
     const db = getTursoClient();
     try {
@@ -10,7 +10,7 @@ export const actionService = {
         sql: `
           SELECT a.* FROM actions a
           JOIN categories c ON a.category_id = c.id
-          WHERE a.category_id = ?
+          WHERE a.category_id = ? AND a.archived_at IS NULL
           ORDER BY a.name
         `,
         args: [categoryId]
@@ -26,6 +26,8 @@ export const actionService = {
   // avec leur dernière entrée. Sert à planifier les notifications sans parcourir
   // catégorie par catégorie (cf. le N+1 de `getByCategory` + `getLastEntry`).
   // Chaque ligne porte aussi le nom de la catégorie, pour le corps de la notif.
+  // Les actions archivées, ou dont la catégorie l'est, n'ont pas de rappel : elles
+  // sortent de la planification et y reviennent d'elles-mêmes à la restauration.
   async getAllWithReminders() {
     const db = getTursoClient();
     try {
@@ -44,6 +46,8 @@ export const actionService = {
           JOIN categories c ON a.category_id = c.id
           LEFT JOIN entries e ON e.action_id = a.id
           WHERE (a.reminder_date IS NOT NULL OR a.reminder_interval_days IS NOT NULL)
+            AND a.archived_at IS NULL
+            AND c.archived_at IS NULL
           GROUP BY a.id
           ORDER BY a.name
         `
@@ -57,6 +61,7 @@ export const actionService = {
 
   // Récupérer, en une seule requête, les actions favorites avec leur catégorie
   // et leur dernière entrée. Sert à l'accueil et au widget Android.
+  // Un favori archivé garde son `is_favorite` : il réapparaît à la restauration.
   async getFavorites() {
     const db = getTursoClient();
     try {
@@ -78,6 +83,8 @@ export const actionService = {
           JOIN categories c ON a.category_id = c.id
           LEFT JOIN entries e ON e.action_id = a.id
           WHERE a.is_favorite = 1
+            AND a.archived_at IS NULL
+            AND c.archived_at IS NULL
           GROUP BY a.id
           ORDER BY a.favorite_order, a.name
         `
@@ -229,6 +236,62 @@ export const actionService = {
       return true;
     } catch (error) {
       console.error('Erreur lors de la suppression du rappel à date fixe:', error);
+      throw error;
+    }
+  },
+
+  // Récupérer les actions archivées individuellement, toutes catégories confondues.
+  // Celles d'une catégorie archivée n'y figurent pas : elles se consultent et se
+  // restaurent avec leur catégorie.
+  async getArchived() {
+    const db = getTursoClient();
+    try {
+      const result = await db.execute({
+        sql: `
+          SELECT
+            a.*,
+            c.name AS category_name,
+            c.icon AS category_icon,
+            COUNT(e.id) AS entry_count,
+            MAX(e.created_at) AS last_entry_at
+          FROM actions a
+          JOIN categories c ON a.category_id = c.id
+          LEFT JOIN entries e ON e.action_id = a.id
+          WHERE a.archived_at IS NOT NULL
+            AND c.archived_at IS NULL
+          GROUP BY a.id
+          ORDER BY a.archived_at DESC, a.name
+        `
+      });
+      return result.rows;
+    } catch (error) {
+      console.error('Erreur lors de la récupération des actions archivées:', error);
+      throw error;
+    }
+  },
+
+  // Archiver une action : elle quitte la catégorie, les favoris, le widget et les
+  // rappels, mais garde ses entrées et ses réglages.
+  async archive(id) {
+    return this.setArchived(id, true);
+  },
+
+  async restore(id) {
+    return this.setArchived(id, false);
+  },
+
+  async setArchived(id, archived) {
+    const db = getTursoClient();
+    try {
+      await db.execute({
+        sql: archived
+          ? "UPDATE actions SET archived_at = DATE('now') WHERE id = ?"
+          : 'UPDATE actions SET archived_at = NULL WHERE id = ?',
+        args: [id]
+      });
+      return true;
+    } catch (error) {
+      console.error('Erreur lors de l\'archivage de l\'action:', error);
       throw error;
     }
   },

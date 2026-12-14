@@ -97,8 +97,11 @@ export async function getStats() {
       SELECT
         (SELECT COUNT(*) FROM categories) AS categories,
         (SELECT COUNT(*) FROM actions) AS actions,
-        (SELECT COUNT(*) FROM actions
-          WHERE reminder_date IS NOT NULL OR reminder_interval_days IS NOT NULL) AS reminders,
+        (SELECT COUNT(*) FROM actions a
+          JOIN categories c ON a.category_id = c.id
+          WHERE (a.reminder_date IS NOT NULL OR a.reminder_interval_days IS NOT NULL)
+            AND a.archived_at IS NULL
+            AND c.archived_at IS NULL) AS reminders,
         (SELECT COUNT(*) FROM entries) AS entries,
         (SELECT MIN(created_at) FROM entries) AS first_entry_at
     `,

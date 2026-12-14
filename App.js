@@ -12,6 +12,7 @@ import ConfigureActionScreen from './src/screens/ConfigureActionScreen';
 import AddEntryScreen from './src/screens/AddEntryScreen';
 import EditEntryScreen from './src/screens/EditEntryScreen';
 import AboutScreen from './src/screens/AboutScreen';
+import ArchivesScreen from './src/screens/ArchivesScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -62,6 +63,11 @@ function HomeStack() {
       <Stack.Screen
         name="About"
         component={AboutScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name="Archives"
+        component={ArchivesScreen}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>

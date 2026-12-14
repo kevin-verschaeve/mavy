@@ -155,7 +155,8 @@ function ReminderPicker({
 }
 
 export default function CategoryScreen({ route, navigation }) {
-  const { categoryId, categoryName } = route.params;
+  // `archived` : catégorie ouverte depuis l'écran « Archives », pour consultation
+  const { categoryId, categoryName, archived = false } = route.params;
   const [actions, setActions] = useState([]);
   const [lastEntries, setLastEntries] = useState({});
   const [showAddForm, setShowAddForm] = useState(false);
@@ -357,6 +358,12 @@ export default function CategoryScreen({ route, navigation }) {
     }
 
     options.push({
+      label: 'Archiver',
+      icon: 'archive-outline',
+      onPress: () => handleArchiveAction(menuAction),
+    });
+
+    options.push({
       label: 'Supprimer',
       icon: 'trash-outline',
       destructive: true,
@@ -375,6 +382,20 @@ export default function CategoryScreen({ route, navigation }) {
       loadActions();
     } catch (error) {
       Alert.alert('Erreur', 'Impossible de modifier les favoris');
+    }
+  };
+
+  // Archiver est réversible : pas de confirmation, la restauration se fait
+  // depuis l'écran « Archives ». L'historique est conservé.
+  const handleArchiveAction = async (action) => {
+    try {
+      await actionService.archive(action.id);
+      requestReschedule();
+      refreshFavoritesWidget();
+      loadActions();
+      showToast(`"${action.name}" archivée`);
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible d\'archiver l\'action');
     }
   };
 
@@ -556,6 +577,7 @@ export default function CategoryScreen({ route, navigation }) {
     <View style={styles.container}>
       <Header
         title={categoryName}
+        subtitle={archived ? 'Catégorie archivée' : null}
         count={actions.length}
         onBack={() => navigation.goBack()}
         onAdd={() => setShowAddForm(!showAddForm)}

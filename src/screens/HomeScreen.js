@@ -14,6 +14,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { categoryService } from '../services/categoryService';
 import { actionService } from '../services/actionService';
 import { recordEntry } from '../services/quickRecordService';
+import { requestReschedule } from '../services/notificationService';
+import { refreshFavoritesWidget } from '../widget/refreshFavoritesWidget';
 import { useToast } from '../components/Toast';
 import Loading from '../components/Loading';
 import SearchBar from '../components/SearchBar';
@@ -195,6 +197,20 @@ export default function HomeScreen({ navigation }) {
     setCategoryToEdit(null);
   };
 
+  // Archiver est réversible : pas de confirmation, la restauration se fait
+  // depuis l'écran « Archives ». Ses actions quittent rappels, favoris et widget.
+  const handleArchiveCategory = async (category) => {
+    try {
+      await categoryService.archive(category.id);
+      requestReschedule();
+      refreshFavoritesWidget();
+      loadCategories();
+      showToast(`"${category.name}" archivée`);
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible d\'archiver la catégorie');
+    }
+  };
+
   const handleDeleteCategory = (category) => {
     Alert.alert(
       'Confirmer la suppression',
@@ -232,6 +248,7 @@ export default function HomeScreen({ navigation }) {
     if (!menuCategory) return [];
     return [
       { label: 'Modifier', icon: 'create-outline', onPress: () => handleEditCategory(menuCategory) },
+      { label: 'Archiver', icon: 'archive-outline', onPress: () => handleArchiveCategory(menuCategory) },
       {
         label: 'Supprimer',
         icon: 'trash-outline',
@@ -292,6 +309,7 @@ export default function HomeScreen({ navigation }) {
         addOpen={showAddForm}
         extended
         onInfo={() => navigation.navigate('About')}
+        onArchives={() => navigation.navigate('Archives')}
       />
 
       {/* Contenu principal */}

@@ -9,6 +9,7 @@ Application mobile React Native (Expo) pour tracker toutes vos activités du quo
 - ✅ **Enregistrer** rapidement chaque action d'un simple clic
 - ✅ Voir la **dernière date** de chaque action
 - ✅ **Historique complet** de toutes vos entrées
+- ✅ **Archivage** des catégories et actions inutilisées, historique conservé et restaurable
 - ✅ Base de données **Turso** (SQLite cloud) pour synchronisation
 - ✅ Interface intuitive et moderne
 
