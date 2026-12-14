@@ -14,15 +14,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { actionFieldService } from '../services/actionFieldService';
 import { actionService } from '../services/actionService';
-import { entryService } from '../services/entryService';
+import { recordEntry } from '../services/quickRecordService';
 import { useToast } from '../components/Toast';
 import Loading from '../components/Loading';
 import Header from '../components/Header';
 import { colors, gradients, spacing, typography, borderRadius, shadows } from '../constants/theme';
-import { requestReschedule } from '../services/notificationService';
 
 export default function AddEntryScreen({ route, navigation }) {
-  const { action } = route.params;
+  // Ouvert depuis le widget (lien profond), seul l'identifiant de l'action est fourni.
+  const [action, setAction] = useState(route.params.action || null);
   const [fields, setFields] = useState([]);
   const [fieldValues, setFieldValues] = useState({});
   const [loading, setLoading] = useState(true);
@@ -34,9 +34,20 @@ export default function AddEntryScreen({ route, navigation }) {
     loadFields();
   }, []);
 
+  const goBack = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('Home');
+  };
+
   const loadFields = async () => {
     try {
-      const data = await actionFieldService.getByAction(action.id);
+      let currentAction = action;
+      if (!currentAction) {
+        currentAction = await actionService.getById(Number(route.params.actionId));
+        if (!currentAction) throw new Error('Action non trouvée');
+        setAction(currentAction);
+      }
+      const data = await actionFieldService.getByAction(currentAction.id);
       setFields(data);
 
       // Initialiser les valeurs
@@ -54,11 +65,9 @@ export default function AddEntryScreen({ route, navigation }) {
 
   const handleSubmit = async () => {
     try {
-      await entryService.create(action.id, '', fieldValues);
-      await actionService.consumeReminderDate(action);
-      requestReschedule();
+      await recordEntry(action, null, null, fieldValues);
       showToast(`"${action.name}" enregistré`);
-      navigation.goBack();
+      goBack();
     } catch (error) {
       showToast('Impossible d\'enregistrer l\'entrée', 'error');
     }
@@ -76,7 +85,7 @@ export default function AddEntryScreen({ route, navigation }) {
       <Header
         title={action.name}
         subtitle="Nouvelle entrée"
-        onBack={() => navigation.goBack()}
+        onBack={() => goBack()}
       />
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
@@ -119,7 +128,7 @@ export default function AddEntryScreen({ route, navigation }) {
       <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>
         <TouchableOpacity
           style={styles.cancelButton}
-          onPress={() => navigation.goBack()}
+          onPress={() => goBack()}
         >
           <Text style={styles.cancelButtonText}>Annuler</Text>
         </TouchableOpacity>

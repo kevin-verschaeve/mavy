@@ -15,6 +15,17 @@ import AboutScreen from './src/screens/AboutScreen';
 
 const Stack = createNativeStackNavigator();
 
+// Liens profonds du widget : `mavy://add-entry/<id>` ouvre l'ajout d'une entrée
+// pour une action à champs, qui ne peut pas s'enregistrer en un tap.
+const linking = {
+  prefixes: ['mavy://'],
+  config: {
+    screens: {
+      AddEntry: 'add-entry/:actionId',
+    },
+  },
+};
+
 function HomeStack() {
   return (
     <Stack.Navigator>
@@ -67,6 +78,7 @@ function AppContent() {
   return (
     <NavigationContainer
       ref={navigationRef}
+      linking={linking}
       onReady={() => setIsNavigationReady(true)}
     >
       <HomeStack />

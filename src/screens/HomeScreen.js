@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { categoryService } from '../services/categoryService';
+import { actionService } from '../services/actionService';
+import { recordEntry } from '../services/quickRecordService';
 import { useToast } from '../components/Toast';
 import Loading from '../components/Loading';
 import SearchBar from '../components/SearchBar';
@@ -29,8 +31,11 @@ import {
   shadows
 } from '../constants/theme';
 
+const MAX_SIDEBAR_FAVORITES = 5;
+
 export default function HomeScreen({ navigation }) {
   const [categories, setCategories] = useState([]);
+  const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -64,6 +69,12 @@ export default function HomeScreen({ navigation }) {
       setLoadError(null);
       const data = await categoryService.getAll();
       setCategories(data);
+      // Les favoris sont secondaires : leur échec (ex. migration non appliquée)
+      // ne doit pas empêcher d'afficher les catégories.
+      actionService.getFavorites().then(setFavorites).catch((error) => {
+        console.error('Erreur lors du chargement des favoris:', error);
+        setFavorites([]);
+      });
     } catch (error) {
       // On journalise et on affiche la vraie cause : cela permet de distinguer
       // une config manquante, une table absente (migrations non appliquées) ou
@@ -89,6 +100,53 @@ export default function HomeScreen({ navigation }) {
       cat.name.toLowerCase().includes(query)
     );
   }, [categories, searchQuery]);
+
+  const handleFavoritePress = async (action) => {
+    if (action.is_configurable === 1) {
+      navigation.navigate('AddEntry', { action });
+      return;
+    }
+    try {
+      await recordEntry(action);
+      showToast(`"${action.name}" enregistré`);
+      loadCategories();
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible d\'enregistrer l\'entrée');
+    }
+  };
+
+  // Barre latérale : cibles larges et empilées, pour enregistrer d'un seul tap du pouce.
+  const handleFavoriteLongPress = (action) => {
+    navigation.navigate('Category', {
+      categoryId: action.category_id,
+      categoryName: action.category_name
+    });
+  };
+
+  const renderFavorites = () => {
+    if (favorites.length === 0) return null;
+    return (
+      <View style={styles.sidebar}>
+        <Text style={styles.sidebarTitle}>Favoris</Text>
+        {favorites.slice(0, MAX_SIDEBAR_FAVORITES).map((action) => (
+          <TouchableOpacity
+            key={action.id}
+            style={styles.favoriteItem}
+            onPress={() => handleFavoritePress(action)}
+            onLongPress={() => handleFavoriteLongPress(action)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Enregistrer ${action.name}`}
+            accessibilityHint="Appui long pour ouvrir la catégorie"
+
+          >
+            <Text style={styles.favoriteName} numberOfLines={2}>{action.name}</Text>
+            <Text style={styles.favoriteCategory} numberOfLines={1}>{action.category_name}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    );
+  };
 
   const handleAddCategory = async () => {
     if (!newCategoryName.trim()) {
@@ -285,6 +343,7 @@ export default function HomeScreen({ navigation }) {
           </Pressable>
         )}
 
+        <View style={styles.mainRow}>
         <Pressable style={styles.listContainer} onPress={handleOutsidePress}>
           <FlatList
             data={filteredCategories}
@@ -309,6 +368,8 @@ export default function HomeScreen({ navigation }) {
             }
           />
         </Pressable>
+        {renderFavorites()}
+        </View>
       </View>
 
       <Modal
@@ -474,9 +535,51 @@ const styles = StyleSheet.create({
   list: {
     padding: spacing.lg,
     paddingTop: spacing.sm,
+    paddingRight: spacing.sm,
   },
   row: {
     justifyContent: 'space-between',
+  },
+  mainRow: {
+    flex: 1,
+    flexDirection: 'row',
+  },
+  sidebar: {
+    width: 84,
+    backgroundColor: colors.warmGray200,
+    borderTopLeftRadius: borderRadius.xl,
+    borderBottomLeftRadius: borderRadius.xl,
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.xs,
+  },
+  sidebarTitle: {
+    alignSelf: 'center',
+    marginBottom: spacing.xs,
+    fontSize: typography.sizes.xs,
+    fontWeight: typography.weights.bold,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+  },
+  favoriteItem: {
+    height: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing.xs,
+    marginBottom: spacing.sm,
+    ...shadows.sm,
+  },
+  favoriteCategory: {
+    fontSize: typography.sizes.xs,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  favoriteName: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.semibold,
+    color: colors.textPrimary,
+    textAlign: 'center',
   },
   categoryCard: {
     backgroundColor: colors.surface,
@@ -485,7 +588,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.lg,
+    padding: spacing.sm,
     marginBottom: spacing.md,
     width: '48%',
     aspectRatio: 1,
