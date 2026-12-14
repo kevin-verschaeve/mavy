@@ -26,6 +26,8 @@ import SearchBar from '../components/SearchBar';
 import { toISODate, parseISODate, DEFAULT_WARN_DAYS } from '../utils/dateUtils';
 import { colors, gradients, spacing, typography, borderRadius, touchTargets, shadows } from '../constants/theme';
 import { requestReschedule } from '../services/notificationService';
+import { recordEntry as recordQuickEntry } from '../services/quickRecordService';
+import { refreshFavoritesWidget } from '../widget/refreshFavoritesWidget';
 
 const INTERVAL_PRESETS = [
   { label: '1 mois', days: 30 },
@@ -291,11 +293,7 @@ export default function CategoryScreen({ route, navigation }) {
   const recordEntry = async (action, date = null) => {
     const dateOnly = date ? toISODate(date) : null;
     try {
-      await entryService.create(action.id, '', null, dateOnly);
-      // Le rappel se consomme sur la date saisie, pas sur aujourd'hui : antidater
-      // une action doit l'éteindre selon la date réelle de réalisation.
-      await actionService.consumeReminderDate(action, date || new Date());
-      requestReschedule();
+      await recordQuickEntry(action, dateOnly, date);
       showToast(`"${action.name}" enregistré`);
       loadActions();
     } catch (error) {
@@ -343,6 +341,11 @@ export default function CategoryScreen({ route, navigation }) {
     const options = [
       { label: 'Renommer', icon: 'create-outline', onPress: () => handleRenameAction(menuAction) },
       { label: 'Rappel', icon: 'notifications-outline', onPress: () => handleOpenReminderModal(menuAction) },
+      {
+        label: menuAction.is_favorite === 1 ? 'Retirer des favoris' : 'Ajouter aux favoris',
+        icon: menuAction.is_favorite === 1 ? 'star' : 'star-outline',
+        onPress: () => handleToggleFavorite(menuAction),
+      },
     ];
 
     if (menuAction.is_configurable === 1) {
@@ -362,6 +365,18 @@ export default function CategoryScreen({ route, navigation }) {
 
     return options;
   }, [menuAction]);
+
+  const handleToggleFavorite = async (action) => {
+    const makeFavorite = action.is_favorite !== 1;
+    try {
+      await actionService.setFavorite(action.id, makeFavorite);
+      refreshFavoritesWidget();
+      showToast(makeFavorite ? `"${action.name}" ajouté aux favoris` : `"${action.name}" retiré des favoris`);
+      loadActions();
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible de modifier les favoris');
+    }
+  };
 
   const handleRenameAction = (action) => {
     setRenameValue(action.name);

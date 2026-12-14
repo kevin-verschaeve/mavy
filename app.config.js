@@ -7,6 +7,7 @@ export default {
     name: 'mavy',
     slug: 'mavy',
     version: changelog[0].version,
+    scheme: 'mavy',
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
@@ -34,6 +35,23 @@ export default {
       'expo-notifications',
       'expo-background-task',
       'expo-font',
+      [
+        'react-native-android-widget',
+        {
+          widgets: [
+            {
+              name: 'Favorites',
+              label: 'Favoris mavy',
+              description: 'Enregistrez vos actions favorites en un tap',
+              minWidth: '250dp',
+              minHeight: '180dp',
+              targetCellWidth: 4,
+              targetCellHeight: 3,
+              resizeMode: 'horizontal|vertical'
+            }
+          ]
+        }
+      ],
       'expo-status-bar',
       // Depuis le SDK 58, R8 est activé par défaut en release. Il retire des
       // constructeurs que WorkManager (expo-background-task) et le chargeur de

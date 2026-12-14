@@ -93,6 +93,9 @@ export default function ActionButton({ action, onPress, onRecordLongPress, onHis
       >
         <View style={styles.titleRow}>
           <Text style={styles.actionName} numberOfLines={1}>{action.name}</Text>
+          {action.is_favorite === 1 && (
+            <Ionicons name="star" size={14} color={colors.warning} />
+          )}
           {isConfigurable && (
             <Ionicons name="options-outline" size={16} color={colors.textMuted} />
           )}

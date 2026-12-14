@@ -55,6 +55,60 @@ export const actionService = {
     }
   },
 
+  // Récupérer, en une seule requête, les actions favorites avec leur catégorie
+  // et leur dernière entrée. Sert à l'accueil et au widget Android.
+  async getFavorites() {
+    const db = getTursoClient();
+    try {
+      const result = await db.execute({
+        sql: `
+          SELECT
+            a.id,
+            a.name,
+            a.category_id,
+            a.is_configurable,
+            a.is_favorite,
+            a.reminder_interval_days,
+            a.reminder_warn_days,
+            a.reminder_date,
+            c.name AS category_name,
+            c.icon AS category_icon,
+            MAX(e.created_at) AS last_entry_at
+          FROM actions a
+          JOIN categories c ON a.category_id = c.id
+          LEFT JOIN entries e ON e.action_id = a.id
+          WHERE a.is_favorite = 1
+          GROUP BY a.id
+          ORDER BY a.favorite_order, a.name
+        `
+      });
+      return result.rows;
+    } catch (error) {
+      console.error('Erreur lors de la récupération des favoris:', error);
+      throw error;
+    }
+  },
+
+  // Ajouter ou retirer une action des favoris. Un nouveau favori passe en fin de liste.
+  async setFavorite(id, isFavorite) {
+    const db = getTursoClient();
+    try {
+      await db.execute({
+        sql: isFavorite
+          ? `UPDATE actions
+             SET is_favorite = 1,
+                 favorite_order = (SELECT COALESCE(MAX(favorite_order), 0) + 1 FROM actions)
+             WHERE id = ?`
+          : 'UPDATE actions SET is_favorite = 0, favorite_order = NULL WHERE id = ?',
+        args: [id]
+      });
+      return true;
+    } catch (error) {
+      console.error('Erreur lors de la mise à jour du favori:', error);
+      throw error;
+    }
+  },
+
   // Créer une nouvelle action
   async create(categoryId, name, isConfigurable = false, reminderIntervalDays = null, reminderWarnDays = null, reminderDate = null) {
     const db = getTursoClient();
