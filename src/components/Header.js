@@ -15,6 +15,7 @@ import { colors, gradients, spacing, typography, borderRadius, touchTargets, sha
  *   addOpen      (boolean)  – show × instead of + in the add button
  *   extended     (boolean)  – HomeScreen layout (large title, rounded bottom, info chip)
  *   onInfo       (function) – « À propos » chip under the title (extended only)
+ *   onArchives   (function) – « Archives » chip under the title (extended only)
  */
 export default function Header({
   title,
@@ -25,6 +26,7 @@ export default function Header({
   addOpen = false,
   extended = false,
   onInfo = null,
+  onArchives = null,
 }) {
   const gradientColors = __DEV__ ? ['#064e3b', '#065f46'] : gradients.night;
 
@@ -99,6 +101,17 @@ export default function Header({
                     accessibilityRole="button"
                   >
                     <Ionicons name="information-circle-outline" size={16} color={colors.textInverse} />
+                  </TouchableOpacity>
+                )}
+                {onArchives && (
+                  <TouchableOpacity
+                    style={[styles.chipButton, onInfo && styles.chipSpacing]}
+                    onPress={onArchives}
+                    activeOpacity={0.7}
+                    accessibilityLabel="Archives"
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="archive-outline" size={16} color={colors.textInverse} />
                   </TouchableOpacity>
                 )}
               </View>
@@ -190,6 +203,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.15)',
     borderRadius: borderRadius.md,
     alignSelf: 'flex-start',
+  },
+  chipSpacing: {
+    marginLeft: spacing.sm,
   },
   addButtonLarge: {
     ...shadows.primary,

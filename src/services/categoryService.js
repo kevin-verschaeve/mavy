@@ -6,12 +6,12 @@ import { getTursoClient } from '../config/turso';
 const DEFAULT_USER_ID = 1;
 
 export const categoryService = {
-  // Récupérer toutes les catégories
+  // Récupérer les catégories actives (les archivées sont exclues)
   async getAll() {
     const db = getTursoClient();
     try {
       const result = await db.execute({
-        sql: 'SELECT * FROM categories ORDER BY name'
+        sql: 'SELECT * FROM categories WHERE archived_at IS NULL ORDER BY name'
       });
       return result.rows;
     } catch (error) {
@@ -54,6 +54,55 @@ export const categoryService = {
       return true;
     } catch (error) {
       console.error('Erreur lors de la mise à jour de la catégorie:', error);
+      throw error;
+    }
+  },
+
+  // Récupérer les catégories archivées, avec leur nombre d'actions
+  async getArchived() {
+    const db = getTursoClient();
+    try {
+      const result = await db.execute({
+        sql: `
+          SELECT c.*, COUNT(a.id) AS action_count
+          FROM categories c
+          LEFT JOIN actions a ON a.category_id = c.id
+          WHERE c.archived_at IS NOT NULL
+          GROUP BY c.id
+          ORDER BY c.archived_at DESC, c.name
+        `
+      });
+      return result.rows;
+    } catch (error) {
+      console.error('Erreur lors de la récupération des catégories archivées:', error);
+      throw error;
+    }
+  },
+
+  // Archiver une catégorie. Ses actions sont archivées implicitement : toutes les
+  // requêtes d'usage courant (favoris, rappels) filtrent sur la catégorie aussi.
+  // On ne touche pas à `actions.archived_at` : restaurer la catégorie rend ses
+  // actions telles qu'elles étaient, celles archivées à part le restant.
+  async archive(id) {
+    return this.setArchived(id, true);
+  },
+
+  async restore(id) {
+    return this.setArchived(id, false);
+  },
+
+  async setArchived(id, archived) {
+    const db = getTursoClient();
+    try {
+      await db.execute({
+        sql: archived
+          ? "UPDATE categories SET archived_at = DATE('now') WHERE id = ?"
+          : 'UPDATE categories SET archived_at = NULL WHERE id = ?',
+        args: [id]
+      });
+      return true;
+    } catch (error) {
+      console.error('Erreur lors de l\'archivage de la catégorie:', error);
       throw error;
     }
   },
