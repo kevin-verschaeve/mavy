@@ -5,8 +5,9 @@ import { colors, spacing, typography, borderRadius, touchTargets } from '../cons
 /**
  * Unified Header component for all screens.
  *
- * Design « Clair & calme » : en-tête clair fondu dans le fond de l'écran,
- * grand titre aligné à gauche, boutons ronds à droite.
+ * Design « Clair & calme » : en-tête clair fondu dans le fond de l'écran.
+ * Ligne du haut : « Mavy » ou « Retour », badge DEV à droite.
+ * Ligne du titre : grand titre à gauche, boutons ronds à droite.
  *
  * Props:
  *   title        (string)   – main title text
@@ -16,10 +17,10 @@ import { colors, spacing, typography, borderRadius, touchTargets } from '../cons
  *   onBack       (function) – back button handler; null = no back button
  *   onAdd        (function) – add button handler; null = no add button
  *   addOpen      (boolean)  – show × instead of + in the add button
- *   extended     (boolean)  – HomeScreen layout (app label, larger title)
+ *   extended     (boolean)  – HomeScreen: larger title, Archives / À propos buttons
  *   onInfo       (function) – « À propos » button (extended only)
  *   onArchives   (function) – « Archives » button (extended only)
- *   onMore       (function) – « ··· » button for secondary options (standard only)
+ *   onMore       (function) – « ··· » button for secondary options
  */
 export default function Header({
   title,
@@ -67,55 +68,17 @@ export default function Header({
     </TouchableOpacity>
   );
 
-  const TitleBlock = ({ large }) => (
-    <View style={styles.titleBlock}>
-      {subtitle && (
-        <View style={styles.subtitleRow}>
-          <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
-        </View>
-      )}
-      <View style={styles.titleRow}>
-        <Text
-          style={[styles.title, large && styles.titleLarge]}
-          numberOfLines={large ? 1 : 2}
-        >
-          {title}
-          {count !== null && <Text style={styles.count}>  {count}</Text>}
-        </Text>
-        <DevBadge />
-      </View>
-      {meta && (typeof meta === 'string'
-        ? <Text style={styles.meta}>{meta}</Text>
-        : meta)}
-    </View>
-  );
+  // Même structure sur tous les écrans :
+  //   1. ligne du haut : « Mavy » (accueil) ou « ‹ Retour », badge DEV à droite ;
+  //   2. ligne du titre : titre à gauche, boutons d'action à droite ;
+  //   3. éventuelle ligne de résumé (meta).
+  const hasActions = onArchives || onInfo || onMore || onAdd;
 
-  if (extended) {
-    return (
-      <>
-        <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
-        <View style={styles.containerExtended}>
-          {/* Boutons sur la ligne du nom de l'app : le titre garde toute la largeur */}
-          <View style={styles.extendedRow}>
-            <Text style={styles.appLabel}>Mavy</Text>
-            <View style={styles.actions}>
-              {onArchives && <RoundButton icon="archive-outline" onPress={onArchives} label="Archives" />}
-              {onInfo && <RoundButton icon="information-circle-outline" onPress={onInfo} label="À propos" />}
-              <AddButton />
-            </View>
-          </View>
-          <TitleBlock large />
-        </View>
-      </>
-    );
-  }
-
-  // Standard layout : barre de navigation puis grand titre
   return (
     <>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
       <View style={styles.container}>
-        <View style={styles.navRow}>
+        <View style={styles.topRow}>
           {onBack ? (
             <TouchableOpacity
               style={styles.backButton}
@@ -126,36 +89,108 @@ export default function Header({
               <Ionicons name="chevron-back" size={24} color={colors.primary} />
               <Text style={styles.backText}>Retour</Text>
             </TouchableOpacity>
-          ) : <View />}
-          <View style={styles.actions}>
-            {onMore && <RoundButton icon="ellipsis-horizontal" onPress={onMore} label="Plus d'options" />}
-            <AddButton />
-          </View>
+          ) : (
+            <Text style={styles.appLabel}>Mavy</Text>
+          )}
+          <DevBadge />
         </View>
-        <TitleBlock />
+
+        {subtitle && (
+          <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
+        )}
+
+        <View style={styles.titleRow}>
+          <Text
+            style={[styles.title, extended && styles.titleLarge]}
+            numberOfLines={extended ? 1 : 2}
+            adjustsFontSizeToFit={extended}
+            minimumFontScale={0.75}
+          >
+            {title}
+            {count !== null && <Text style={styles.count}>  {count}</Text>}
+          </Text>
+          {hasActions && (
+            <View style={styles.actions}>
+              {extended && onArchives && <RoundButton icon="archive-outline" onPress={onArchives} label="Archives" />}
+              {extended && onInfo && <RoundButton icon="information-circle-outline" onPress={onInfo} label="À propos" />}
+              {onMore && <RoundButton icon="ellipsis-horizontal" onPress={onMore} label="Plus d'options" />}
+              <AddButton />
+            </View>
+          )}
+        </View>
+
+        {meta && (typeof meta === 'string'
+          ? <Text style={styles.meta}>{meta}</Text>
+          : meta)}
       </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  // ── Extended (HomeScreen) ────────────────────────────────────────────
-  containerExtended: {
+  container: {
     paddingTop: spacing.huge - spacing.sm,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm,
     paddingHorizontal: spacing.xl,
     backgroundColor: colors.background,
   },
-  extendedRow: {
+
+  // ── Ligne du haut ────────────────────────────────────────────────────
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: touchTargets.minimum,
   },
   appLabel: {
     fontSize: typography.sizes.md,
     fontWeight: typography.weights.bold,
     color: colors.textSecondary,
     letterSpacing: 0.3,
+  },
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: touchTargets.minimum,
+    marginLeft: -spacing.sm,
+    paddingRight: spacing.md,
+  },
+  backText: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.semibold,
+    color: colors.primary,
+  },
+
+  // ── Ligne du titre ───────────────────────────────────────────────────
+  subtitle: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.semibold,
+    color: colors.textSecondary,
+    marginBottom: 2,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  title: {
+    flex: 1,
+    fontSize: 28,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: -0.5,
+    color: colors.textPrimary,
+  },
+  titleLarge: {
+    fontSize: typography.sizes.xxxl,
+  },
+  count: {
+    fontWeight: typography.weights.semibold,
+    color: colors.textMuted,
+  },
+  meta: {
+    marginTop: 2,
+    fontSize: typography.sizes.sm,
+    color: colors.textSecondary,
   },
   actions: {
     flexDirection: 'row',
@@ -181,77 +216,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  // ── Standard ─────────────────────────────────────────────────────────
-  container: {
-    paddingTop: spacing.huge - spacing.sm,
-    paddingBottom: spacing.sm,
-    paddingHorizontal: spacing.xl,
-    backgroundColor: colors.background,
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginLeft: -spacing.sm,
-    minHeight: touchTargets.minimum,
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: touchTargets.minimum,
-    paddingRight: spacing.md,
-  },
-  backText: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.semibold,
-    color: colors.primary,
-  },
-
-  // ── Titre ────────────────────────────────────────────────────────────
-  titleBlock: {
-    marginTop: spacing.xs,
-  },
-  subtitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-  subtitle: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
-    color: colors.textSecondary,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  title: {
-    flexShrink: 1,
-    fontSize: 28,
-    fontWeight: typography.weights.heavy,
-    letterSpacing: -0.5,
-    color: colors.textPrimary,
-  },
-  titleLarge: {
-    fontSize: typography.sizes.xxxl,
-  },
-  count: {
-    fontWeight: typography.weights.semibold,
-    color: colors.textMuted,
-  },
-  meta: {
-    marginTop: 2,
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-  },
-
   // ── Badge dev ────────────────────────────────────────────────────────
   devBadge: {
     backgroundColor: colors.success,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: borderRadius.sm,
-    marginLeft: spacing.sm,
   },
   devBadgeText: {
     fontSize: typography.sizes.xs,
