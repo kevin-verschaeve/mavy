@@ -151,7 +151,7 @@ quand même vers le build : EAS build depuis le dépôt local, le push pourra ê
 
 Si des commits de la plage touchent `migrations/` (`git diff --stat <ref>..HEAD -- migrations/`),
 le build de production va tourner sur la base prod : rappelle à l'utilisateur
-`npm run migration:prod` et **demande** s'il faut le lancer avant le build. Ne le lance pas
+`npm run migration:prod up` (sans `up`, `geni` affiche juste l'aide) et **demande** s'il faut le lancer avant le build. Ne le lance pas
 de toi-même, c'est la base de production.
 
 ### 8. Lancer le build
