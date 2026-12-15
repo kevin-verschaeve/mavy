@@ -1,10 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from './src/components/Toast';
 import { useReminderNotifications } from './src/hooks/useReminderNotifications';
 import { useNotificationNavigation } from './src/hooks/useNotificationNavigation';
+import { useAppShortcuts } from './src/hooks/useAppShortcuts';
+import { isShortcutUrl } from './src/services/appShortcuts';
 import HomeScreen from './src/screens/HomeScreen';
 import CategoryScreen from './src/screens/CategoryScreen';
 import ActionHistoryScreen from './src/screens/ActionHistoryScreen';
@@ -18,12 +21,25 @@ const Stack = createNativeStackNavigator();
 
 // Liens profonds du widget : `mavy://add-entry/<id>` ouvre l'ajout d'une entrée
 // pour une action à champs, qui ne peut pas s'enregistrer en un tap.
+// Les liens des raccourcis de l'icône (`mavy://shortcut/<id>`) déclenchent un
+// enregistrement, pas un écran : ils sont écartés ici et traités par
+// `useAppShortcuts`.
 const linking = {
   prefixes: ['mavy://'],
   config: {
     screens: {
       AddEntry: 'add-entry/:actionId',
     },
+  },
+  async getInitialURL() {
+    const url = await Linking.getInitialURL();
+    return isShortcutUrl(url) ? null : url;
+  },
+  subscribe(listener) {
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      if (!isShortcutUrl(url)) listener(url);
+    });
+    return () => subscription.remove();
   },
 };
 
@@ -80,6 +96,7 @@ function AppContent() {
 
   useReminderNotifications();
   useNotificationNavigation(navigationRef, isNavigationReady);
+  useAppShortcuts(navigationRef, isNavigationReady);
 
   return (
     <NavigationContainer

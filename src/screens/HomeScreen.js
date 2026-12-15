@@ -17,6 +17,7 @@ import { actionService } from '../services/actionService';
 import { recordEntry } from '../services/quickRecordService';
 import { requestReschedule } from '../services/notificationService';
 import { refreshFavoritesWidget } from '../widget/refreshFavoritesWidget';
+import { refreshAppShortcuts } from '../services/appShortcuts';
 import { useToast } from '../components/Toast';
 import { onActionsChanged } from '../utils/dataEvents';
 import Loading from '../components/Loading';
@@ -77,7 +78,12 @@ export default function HomeScreen({ navigation }) {
       setCategories(data);
       // Les favoris sont secondaires : leur échec (ex. migration non appliquée)
       // ne doit pas empêcher d'afficher les catégories.
-      actionService.getFavorites().then(setFavorites).catch((error) => {
+      // Au passage, les raccourcis de l'icône sont recalés sur les favoris
+      // (première ouverture après installation, favoris modifiés ailleurs).
+      actionService.getFavorites().then((list) => {
+        setFavorites(list);
+        refreshAppShortcuts(list);
+      }).catch((error) => {
         console.error('Erreur lors du chargement des favoris:', error);
         setFavorites([]);
       });
