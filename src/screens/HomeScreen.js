@@ -134,7 +134,7 @@ export default function HomeScreen({ navigation }) {
     if (favorites.length === 0 || searchQuery.trim()) return null;
     return (
       <View>
-        <Text style={styles.sectionLabel}>Favoris · un tap pour enregistrer</Text>
+        <Text style={styles.sectionLabel}>Favoris</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
