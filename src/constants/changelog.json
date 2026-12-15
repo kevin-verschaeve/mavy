@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-15",
+    "changes": [
+      "Actions favorites, avec leur raccourci sur l'accueil et un widget Android",
+      "Archivage des catégories et des actions, avec un écran Archives pour les consulter et les restaurer",
+      "Nouvelle refonte visuelle « Clair & calme » et en-tête identique sur tous les écrans",
+      "Page d'action complète : statut, bouton « Fait », réglages et historique",
+      "Balayage dans une catégorie : à droite pour mettre en favori, à gauche pour archiver ou supprimer",
+      "Correction de l'espacement des cartes balayables"
+    ]
+  },
+  {
     "version": "1.2.2",
     "date": "2026-12-13",
     "changes": [
