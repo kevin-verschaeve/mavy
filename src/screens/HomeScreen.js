@@ -18,6 +18,7 @@ import { recordEntry } from '../services/quickRecordService';
 import { requestReschedule } from '../services/notificationService';
 import { refreshFavoritesWidget } from '../widget/refreshFavoritesWidget';
 import { useToast } from '../components/Toast';
+import { onActionsChanged } from '../utils/dataEvents';
 import Loading from '../components/Loading';
 import SearchBar from '../components/SearchBar';
 import Input from '../components/Input';
@@ -65,6 +66,9 @@ export default function HomeScreen({ navigation }) {
     });
     return unsubscribe;
   }, [navigation]);
+
+  // Un favori ajouté ou une action archivée ailleurs change les pastilles
+  useEffect(() => onActionsChanged(loadCategories), []);
 
   const loadCategories = async () => {
     try {

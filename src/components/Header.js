@@ -19,6 +19,7 @@ import { colors, spacing, typography, borderRadius, touchTargets } from '../cons
  *   extended     (boolean)  – HomeScreen layout (app label, larger title)
  *   onInfo       (function) – « À propos » button (extended only)
  *   onArchives   (function) – « Archives » button (extended only)
+ *   onMore       (function) – « ··· » button for secondary options (standard only)
  */
 export default function Header({
   title,
@@ -31,6 +32,7 @@ export default function Header({
   extended = false,
   onInfo = null,
   onArchives = null,
+  onMore = null,
 }) {
   const DevBadge = () => __DEV__ ? (
     <View style={styles.devBadge}>
@@ -126,7 +128,10 @@ export default function Header({
               <Text style={styles.backText}>Retour</Text>
             </TouchableOpacity>
           ) : <View />}
-          <AddButton />
+          <View style={styles.actions}>
+            {onMore && <RoundButton icon="ellipsis-horizontal" onPress={onMore} label="Plus d'options" />}
+            <AddButton />
+          </View>
         </View>
         <TitleBlock />
       </View>

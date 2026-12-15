@@ -75,15 +75,15 @@ export default function ActionButton({ action, onPress, onRecordLongPress, onHis
 
   return (
     <View style={styles.card}>
-      {/* Zone principale : ouvre l'historique */}
+      {/* Zone principale : ouvre la page de l'action (réglages + historique) */}
       <TouchableOpacity
         style={styles.body}
         onPress={onHistoryPress}
-        onLongPress={onLongPress}
+        onLongPress={onLongPress || onHistoryPress}
         activeOpacity={0.6}
         accessibilityLabel={`${action.name}, ${lastLabel}${dueLabel ? `, ${dueLabel}` : ''}`}
         accessibilityRole="button"
-        accessibilityHint="Ouvre l'historique. Appui long pour plus d'options"
+        accessibilityHint="Ouvre l'action : réglages et historique"
       >
         <View style={styles.titleRow}>
           <Text style={styles.actionName} numberOfLines={1}>{action.name}</Text>
@@ -143,8 +143,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    marginHorizontal: spacing.xl,
-    marginVertical: spacing.xs,
     borderRadius: borderRadius.lg,
     borderWidth: 1,
     borderColor: colors.border,

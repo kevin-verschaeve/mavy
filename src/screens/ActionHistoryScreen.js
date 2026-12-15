@@ -1,4 +1,11 @@
-import React, { useState, useEffect } from 'react';
+/**
+ * Page d'une action : tout ce qui la concerne au même endroit.
+ *   – statut du rappel et bouton « Fait » (appui long : choisir la date) ;
+ *   – réglages visibles avec leur état : favori, rappel, champs ;
+ *   – historique des entrées (balayer une entrée pour la supprimer) ;
+ *   – « ··· » pour les opérations rares : renommer, archiver, supprimer.
+ */
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,24 +16,35 @@ import {
   TouchableOpacity,
   Alert,
   Platform,
-  Pressable
+  Pressable,
+  Switch,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { entryService } from '../services/entryService';
 import { actionService } from '../services/actionService';
+import { actionFieldService } from '../services/actionFieldService';
+import { recordEntry } from '../services/quickRecordService';
+import { useActionOperations } from '../hooks/useActionOperations';
+import { emitActionsChanged } from '../utils/dataEvents';
+import { computeReminder } from '../components/ActionButton';
+import { ReminderEditorModal } from '../components/ReminderEditor';
+import ActionSheet from '../components/ActionSheet';
 import { useToast } from '../components/Toast';
 import Loading from '../components/Loading';
 import SwipeableRow from '../components/SwipeableRow';
 import {
   formatElapsedBetween,
   formatDayCount,
+  formatRelativeDate,
   toISODate,
   computeDueDate,
   MS_PER_DAY,
 } from '../utils/dateUtils';
 import Header from '../components/Header';
-import { colors, statusColors, spacing, typography, borderRadius, shadows } from '../constants/theme';
+import { colors, statusColors, spacing, typography, borderRadius, shadows, touchTargets } from '../constants/theme';
 import { requestReschedule } from '../services/notificationService';
 
 // Échéance du prochain rappel, qu'il soit périodique (court depuis la dernière
@@ -65,12 +83,22 @@ export default function ActionHistoryScreen({ route, navigation }) {
   const [selectedEntry, setSelectedEntry] = useState(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [tempDate, setTempDate] = useState(new Date());
+  // 'edit' = changer la date d'une entrée, 'record' = enregistrer à une date choisie
+  const [pickerMode, setPickerMode] = useState('edit');
+  const [fieldCount, setFieldCount] = useState(0);
+  const [showMenu, setShowMenu] = useState(false);
+  const [showReminder, setShowReminder] = useState(false);
+  const [renameValue, setRenameValue] = useState(null);
+  const renameInputRef = useRef(null);
 
   const { showToast } = useToast();
+  const { toggleFavorite, archive, restore, requestDelete, deleteModal } = useActionOperations();
 
+  // Rechargement au retour d'un autre écran : ajout d'entrée, champs configurés…
   useEffect(() => {
-    loadData();
-  }, []);
+    const unsubscribe = navigation.addListener('focus', loadData);
+    return unsubscribe;
+  }, [navigation]);
 
   // Recharge la première page. Après une modification (date, suppression) les
   // pages suivantes sont invalidées : on repart du début plutôt que de recoller
@@ -85,6 +113,12 @@ export default function ActionHistoryScreen({ route, navigation }) {
       setEntries(data);
       setActionData(action);
       setTotalCount(total);
+      // Le nombre de champs n'est utile qu'aux actions configurables
+      if (action?.is_configurable === 1) {
+        actionFieldService.getByAction(actionId)
+          .then((fields) => setFieldCount(fields.length))
+          .catch(() => setFieldCount(0));
+      }
       return { entries: data, action };
     } catch (error) {
       console.error('Erreur lors du chargement de l\'historique:', error);
@@ -123,10 +157,99 @@ export default function ActionHistoryScreen({ route, navigation }) {
   };
 
   const handleEditDate = (entry) => {
+    setPickerMode('edit');
     setSelectedEntry(entry);
     setTempDate(new Date(entry.created_at));
     setShowDatePicker(true);
   };
+
+  // ── Enregistrer depuis la page ───────────────────────────────────────
+  // `date` absente = aujourd'hui (la base applique son défaut `DATE('now')`).
+  const handleRecord = async (date = null) => {
+    if (!actionData) return;
+    if (actionData.is_configurable === 1) {
+      navigation.navigate('AddEntry', { action: actionData });
+      return;
+    }
+    try {
+      await recordEntry(actionData, date ? toISODate(date) : null, date);
+      emitActionsChanged();
+      showToast(`"${actionData.name}" enregistré`);
+      loadData();
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible d\'enregistrer l\'entrée');
+    }
+  };
+
+  // Appui long sur « Fait » : choisir la date, pour une action faite hier
+  const handleRecordLongPress = () => {
+    if (actionData?.is_configurable === 1) {
+      navigation.navigate('AddEntry', { action: actionData });
+      return;
+    }
+    setPickerMode('record');
+    setSelectedEntry(null);
+    setTempDate(new Date());
+    setShowDatePicker(true);
+  };
+
+  // Valide la date choisie, selon l'usage du sélecteur
+  const confirmPickedDate = (date) => {
+    if (pickerMode === 'record') {
+      setShowDatePicker(false);
+      handleRecord(date);
+    } else {
+      confirmDateChange(date);
+    }
+  };
+
+  // ── Réglages et opérations ───────────────────────────────────────────
+  const handleToggleFavorite = () => {
+    if (!actionData) return;
+    // Bascule optimiste : l'interrupteur répond tout de suite
+    setActionData({ ...actionData, is_favorite: actionData.is_favorite === 1 ? 0 : 1 });
+    toggleFavorite(actionData, loadData);
+  };
+
+  const openRename = () => {
+    setRenameValue(actionData?.name ?? actionName);
+    setTimeout(() => renameInputRef.current?.focus(), 100);
+  };
+
+  const handleRenameConfirm = async () => {
+    if (!renameValue?.trim()) {
+      Alert.alert('Erreur', 'Le nom ne peut pas être vide');
+      return;
+    }
+    try {
+      await actionService.update(actionId, renameValue.trim());
+      setRenameValue(null);
+      emitActionsChanged();
+      loadData();
+      showToast('Action renommée');
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible de renommer l\'action');
+    }
+  };
+
+  const leavePage = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+  };
+
+  const isArchived = !!actionData?.archived_at;
+
+  const menuOptions = [
+    { label: 'Renommer', icon: 'create-outline', onPress: openRename },
+    isArchived
+      ? { label: 'Restaurer', icon: 'arrow-undo-outline', onPress: () => restore(actionData, loadData) }
+      : { label: 'Archiver', icon: 'archive-outline', onPress: () => archive(actionData, leavePage) },
+    {
+      label: 'Supprimer…',
+      icon: 'trash-outline',
+      destructive: true,
+      onPress: () => requestDelete(actionData, leavePage),
+    },
+  ];
 
   const handleEditFields = (entry) => {
     navigation.navigate('EditEntry', {
@@ -141,7 +264,8 @@ export default function ActionHistoryScreen({ route, navigation }) {
 
     if (Platform.OS === 'android') {
       setShowDatePicker(false);
-      confirmDateChange(currentDate);
+      // Android : la fermeture du dialogue sans choix arrive sans date
+      if (selectedDate) confirmPickedDate(currentDate);
     } else {
       setTempDate(currentDate);
     }
@@ -231,40 +355,129 @@ export default function ActionHistoryScreen({ route, navigation }) {
 
   const dueDateInfo = computeDueDateInfo(actionData, entries[0]);
 
-  const BANNER_ICONS = {
-    overdue: 'alert-circle',
-    warning: 'time',
-    ok: 'checkmark-circle',
-  };
+  // Carte de statut : où en est l'action, et le bouton pour l'enregistrer
+  const renderStatusCard = () => {
+    const lastEntry = entries[0];
+    let palette = statusColors.neutral;
+    let title = lastEntry ? `Fait ${formatRelativeDate(lastEntry.created_at).toLowerCase()}` : 'Jamais fait';
+    let subtitle = 'Aucun rappel';
 
-  const renderDueDateBanner = () => {
-    if (!dueDateInfo) return null;
+    if (dueDateInfo) {
+      const { dueDate, daysUntilDue, status } = dueDateInfo;
+      palette = statusColors[status];
+      title = daysUntilDue < 0
+        ? `En retard de ${formatDayCount(-daysUntilDue)}`
+        : daysUntilDue === 0
+          ? "À faire aujourd'hui"
+          : `Dans ${formatDayCount(daysUntilDue)}`;
+      const dueDateStr = dueDate.toLocaleDateString('fr-FR', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+      subtitle = lastEntry
+        ? `Échéance le ${dueDateStr} · ${formatRelativeDate(lastEntry.created_at).toLowerCase()}`
+        : `Échéance le ${dueDateStr}`;
+    }
 
-    const { dueDate, daysUntilDue, status } = dueDateInfo;
-    const palette = statusColors[status];
-    const dueDateStr = dueDate.toLocaleDateString('fr-FR', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-
-    const titleText = daysUntilDue < 0
-      ? `En retard de ${formatDayCount(-daysUntilDue)}`
-      : daysUntilDue === 0
-        ? "À faire aujourd'hui"
-        : `Dans ${formatDayCount(daysUntilDue)}`;
+    const isUrgent = dueDateInfo && dueDateInfo.status !== 'ok';
 
     return (
-      <View style={[styles.banner, { backgroundColor: palette.tint }]}>
-        <View style={[styles.bannerAccent, { backgroundColor: palette.main }]} />
-        <Ionicons name={BANNER_ICONS[status]} size={20} color={palette.main} />
-        <View style={styles.bannerTextContainer}>
-          <Text style={[styles.bannerTitle, { color: palette.text }]}>{titleText}</Text>
-          <Text style={styles.bannerSubtitle}>Prochain rappel le {dueDateStr}</Text>
+      <View
+        style={[
+          styles.statusCard,
+          isUrgent && { backgroundColor: palette.tint, borderColor: palette.main + '55' },
+        ]}
+      >
+        <View style={styles.statusText}>
+          <Text style={[styles.statusTitle, { color: dueDateInfo ? palette.text : colors.textPrimary }]}>
+            {title}
+          </Text>
+          <Text style={styles.statusSubtitle}>{subtitle}</Text>
         </View>
+        <TouchableOpacity
+          style={[styles.doneButton, { backgroundColor: isUrgent ? palette.main : colors.primary }]}
+          onPress={() => handleRecord()}
+          onLongPress={handleRecordLongPress}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={`Enregistrer ${actionData?.name ?? actionName}`}
+          accessibilityHint="Appui long pour choisir la date"
+        >
+          <Ionicons name="checkmark" size={20} color={colors.textInverse} />
+          <Text style={styles.doneButtonText}>Fait</Text>
+        </TouchableOpacity>
       </View>
     );
   };
+
+  // Réglages visibles : chaque ligne montre son état actuel
+  const renderSettings = () => {
+    if (!actionData) return null;
+    const isFavorite = actionData.is_favorite === 1;
+    const isConfigurable = actionData.is_configurable === 1;
+    const { everyLabel } = computeReminder(actionData, entries[0]);
+
+    return (
+      <View style={styles.settingsGroup}>
+        <View style={[styles.settingRow, styles.settingRowBorder]}>
+          <Ionicons
+            name={isFavorite ? 'star' : 'star-outline'}
+            size={20}
+            color={isFavorite ? colors.warning : colors.textMuted}
+          />
+          <Text style={styles.settingLabel}>Favori</Text>
+          <Switch
+            value={isFavorite}
+            onValueChange={handleToggleFavorite}
+            trackColor={{ false: colors.warmGray300, true: colors.primary }}
+            thumbColor={colors.surface}
+            accessibilityLabel="Favori"
+          />
+        </View>
+        <TouchableOpacity
+          style={[styles.settingRow, isConfigurable && styles.settingRowBorder]}
+          onPress={() => setShowReminder(true)}
+          activeOpacity={0.6}
+          accessibilityRole="button"
+          accessibilityLabel={`Rappel : ${everyLabel || 'aucun'}`}
+        >
+          <Ionicons name="notifications-outline" size={20} color={colors.primary} />
+          <Text style={styles.settingLabel}>Rappel</Text>
+          <Text style={styles.settingValue} numberOfLines={1}>{everyLabel || 'Aucun'}</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.warmGray400} />
+        </TouchableOpacity>
+        {isConfigurable && (
+          <TouchableOpacity
+            style={styles.settingRow}
+            onPress={() => navigation.navigate('ConfigureAction', {
+              actionId,
+              actionName: actionData.name,
+            })}
+            activeOpacity={0.6}
+            accessibilityRole="button"
+          >
+            <Ionicons name="options-outline" size={20} color={colors.primary} />
+            <Text style={styles.settingLabel}>Champs</Text>
+            <Text style={styles.settingValue}>
+              {fieldCount === 0 ? 'Aucun' : `${fieldCount} ${fieldCount > 1 ? 'champs' : 'champ'}`}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.warmGray400} />
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  };
+
+  const listHeader = (
+    <>
+      {renderStatusCard()}
+      {renderSettings()}
+      {totalCount > 0 && (
+        <Text style={styles.sectionLabel}>Historique · {totalCount}</Text>
+      )}
+    </>
+  );
 
   const renderEntry = ({ item, index }) => {
     let fieldValues = null;
@@ -337,15 +550,14 @@ export default function ActionHistoryScreen({ route, navigation }) {
   return (
     <View style={styles.container}>
       <Header
-        title={actionName}
-        subtitle="Historique"
-        count={totalCount}
+        title={actionData?.name ?? actionName}
+        subtitle={isArchived ? 'Action archivée' : null}
         onBack={() => navigation.goBack()}
+        onMore={actionData ? () => setShowMenu(true) : null}
       />
 
-      {renderDueDateBanner()}
-
       <FlatList
+        ListHeaderComponent={listHeader}
         data={entries}
         renderItem={renderEntry}
         keyExtractor={(item) => item.id.toString()}
@@ -373,7 +585,7 @@ export default function ActionHistoryScreen({ route, navigation }) {
             <Ionicons name="file-tray-outline" size={64} color={colors.textMuted} />
             <Text style={styles.emptyText}>Aucune entrée</Text>
             <Text style={styles.emptySubtext}>
-              L'historique apparaîtra ici
+              Touchez « Fait » pour enregistrer la première
             </Text>
           </View>
         }
@@ -386,8 +598,10 @@ export default function ActionHistoryScreen({ route, navigation }) {
               <TouchableOpacity onPress={() => setShowDatePicker(false)}>
                 <Text style={styles.datePickerCancel}>Annuler</Text>
               </TouchableOpacity>
-              <Text style={styles.datePickerTitle}>Modifier la date</Text>
-              <TouchableOpacity onPress={() => confirmDateChange(tempDate)}>
+              <Text style={styles.datePickerTitle}>
+                {pickerMode === 'record' ? 'Fait le…' : 'Modifier la date'}
+              </Text>
+              <TouchableOpacity onPress={() => confirmPickedDate(tempDate)}>
                 <Text style={styles.datePickerConfirm}>Confirmer</Text>
               </TouchableOpacity>
             </View>
@@ -411,6 +625,61 @@ export default function ActionHistoryScreen({ route, navigation }) {
           onDismiss={handleDatePickerDismiss}
         />
       )}
+
+      <ActionSheet
+        visible={showMenu}
+        title={actionData?.name}
+        options={menuOptions}
+        onClose={() => setShowMenu(false)}
+      />
+
+      <ReminderEditorModal
+        visible={showReminder}
+        action={actionData}
+        onClose={() => setShowReminder(false)}
+        onSaved={() => {
+          emitActionsChanged();
+          loadData();
+        }}
+      />
+
+      <Modal
+        visible={renameValue !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRenameValue(null)}
+      >
+        <Pressable style={styles.centeredOverlay} onPress={() => setRenameValue(null)}>
+          <View style={styles.renameCard} onStartShouldSetResponder={() => true}>
+            <Text style={styles.renameTitle}>Renommer l'action</Text>
+            <TextInput
+              ref={renameInputRef}
+              style={styles.renameInput}
+              value={renameValue ?? ''}
+              onChangeText={setRenameValue}
+              selectTextOnFocus
+              onSubmitEditing={handleRenameConfirm}
+              returnKeyType="done"
+            />
+            <View style={styles.renameButtons}>
+              <TouchableOpacity
+                style={[styles.renameButton, styles.renameButtonCancel]}
+                onPress={() => setRenameValue(null)}
+              >
+                <Text style={[styles.renameButtonText, { color: colors.textSecondary }]}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.renameButton, styles.renameButtonPrimary]}
+                onPress={handleRenameConfirm}
+              >
+                <Text style={styles.renameButtonText}>Renommer</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
+
+      {deleteModal}
     </View>
   );
 }
@@ -420,37 +689,135 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  banner: {
+  statusCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-    paddingVertical: spacing.md,
+    marginTop: spacing.sm,
+    paddingVertical: spacing.md + 2,
+    paddingLeft: spacing.lg,
     paddingRight: spacing.md,
     borderRadius: borderRadius.lg,
-    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  bannerAccent: {
-    width: 5,
-    alignSelf: 'stretch',
-    marginVertical: -spacing.md,
-  },
-  bannerTextContainer: {
+  statusText: {
     flex: 1,
   },
-  bannerTitle: {
-    fontSize: typography.sizes.sm,
+  statusTitle: {
+    fontSize: typography.sizes.md,
     fontWeight: typography.weights.bold,
   },
-  bannerSubtitle: {
-    fontSize: typography.sizes.xs,
-    color: colors.textSecondary,
+  statusSubtitle: {
     marginTop: 2,
+    fontSize: typography.sizes.sm,
+    color: colors.textSecondary,
+  },
+  doneButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: touchTargets.comfortable,
+    paddingHorizontal: spacing.lg,
+    borderRadius: touchTargets.comfortable / 2,
+  },
+  doneButtonText: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.bold,
+    color: colors.textInverse,
+  },
+  settingsGroup: {
+    marginTop: spacing.md,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 52,
+    paddingHorizontal: spacing.md + 2,
+  },
+  settingRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
+  },
+  settingLabel: {
+    flex: 1,
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.semibold,
+    color: colors.textPrimary,
+  },
+  settingValue: {
+    flexShrink: 1,
+    fontSize: typography.sizes.sm + 1,
+    color: colors.textSecondary,
+  },
+  sectionLabel: {
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.bold,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  centeredOverlay: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  renameCard: {
+    backgroundColor: colors.surface,
+    padding: spacing.xl,
+    borderRadius: borderRadius.xl,
+    ...shadows.lg,
+  },
+  renameTitle: {
+    fontSize: typography.sizes.lg,
+    fontWeight: typography.weights.bold,
+    color: colors.textPrimary,
+    marginBottom: spacing.lg,
+  },
+  renameInput: {
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderRadius: borderRadius.lg,
+    padding: spacing.lg,
+    fontSize: typography.sizes.md,
+    marginBottom: spacing.md,
+    backgroundColor: colors.warmGray50,
+    color: colors.textPrimary,
+  },
+  renameButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  renameButton: {
+    flex: 1,
+    padding: spacing.lg,
+    borderRadius: borderRadius.lg,
+    alignItems: 'center',
+  },
+  renameButtonCancel: {
+    backgroundColor: colors.warmGray100,
+  },
+  renameButtonPrimary: {
+    backgroundColor: colors.primary,
+  },
+  renameButtonText: {
+    color: colors.textInverse,
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.bold,
   },
   list: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xs,
     paddingBottom: spacing.huge,
   },
   timelineRow: {
@@ -488,7 +855,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     padding: spacing.lg,
     borderRadius: borderRadius.lg,
-    ...shadows.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   date: {
     fontSize: typography.sizes.md,
