@@ -21,6 +21,10 @@ const OPEN_THRESHOLD = 50;
 
 const SPRING = { useNativeDriver: true, friction: 9, tension: 80 };
 
+// Superposition sur toute la carte. Écrit à la main : `StyleSheet.absoluteFillObject`
+// n'existe plus dans les versions récentes de React Native.
+const FILL = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 };
+
 /**
  * Enveloppe une carte d'action et lui ajoute deux gestes :
  *   – vers la droite : bascule le favori (au relâcher, passé le seuil) ;
@@ -162,7 +166,7 @@ export default function SwipeableActionCard({
         {/* Carte ouverte : un tap dessus la referme au lieu d'ouvrir l'action */}
         {isOpen && (
           <Pressable
-            style={StyleSheet.absoluteFill}
+            style={styles.fill}
             onPress={close}
             accessibilityLabel="Refermer"
           />
@@ -173,6 +177,7 @@ export default function SwipeableActionCard({
 }
 
 const styles = StyleSheet.create({
+  fill: FILL,
   container: {
     marginHorizontal: spacing.xl,
     marginVertical: spacing.xs,
@@ -180,7 +185,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   leftBackground: {
-    ...StyleSheet.absoluteFillObject,
+    ...FILL,
     backgroundColor: '#f59e0b',
     justifyContent: 'center',
     paddingLeft: spacing.lg,
@@ -196,7 +201,7 @@ const styles = StyleSheet.create({
     color: '#451a03',
   },
   rightBackground: {
-    ...StyleSheet.absoluteFillObject,
+    ...FILL,
     flexDirection: 'row',
     justifyContent: 'flex-end',
     backgroundColor: colors.warmGray100,

@@ -95,17 +95,16 @@ export default function Header({
       <>
         <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
         <View style={styles.containerExtended}>
+          {/* Boutons sur la ligne du nom de l'app : le titre garde toute la largeur */}
           <View style={styles.extendedRow}>
-            <View style={styles.extendedLeft}>
-              <Text style={styles.appLabel}>Mavy</Text>
-              <TitleBlock large />
-            </View>
+            <Text style={styles.appLabel}>Mavy</Text>
             <View style={styles.actions}>
               {onArchives && <RoundButton icon="archive-outline" onPress={onArchives} label="Archives" />}
               {onInfo && <RoundButton icon="information-circle-outline" onPress={onInfo} label="À propos" />}
               <AddButton />
             </View>
           </View>
+          <TitleBlock large />
         </View>
       </>
     );
@@ -142,21 +141,19 @@ export default function Header({
 const styles = StyleSheet.create({
   // ── Extended (HomeScreen) ────────────────────────────────────────────
   containerExtended: {
-    paddingTop: spacing.huge + spacing.sm,
+    paddingTop: spacing.huge - spacing.sm,
     paddingBottom: spacing.md,
     paddingHorizontal: spacing.xl,
     backgroundColor: colors.background,
   },
   extendedRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-  },
-  extendedLeft: {
-    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   appLabel: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.semibold,
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.bold,
     color: colors.textSecondary,
     letterSpacing: 0.3,
   },
@@ -164,7 +161,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: 2,
   },
   roundButton: {
     width: touchTargets.minimum,
