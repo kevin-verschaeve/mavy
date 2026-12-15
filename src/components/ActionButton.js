@@ -8,7 +8,7 @@ import {
   computeDueDate,
   MS_PER_DAY,
 } from '../utils/dateUtils';
-import { colors, statusColors, spacing, typography, borderRadius, touchTargets, shadows } from '../constants/theme';
+import { colors, statusColors, spacing, typography, borderRadius, touchTargets } from '../constants/theme';
 
 function statusFromDaysUntilDue(daysUntilDue, warnDays) {
   if (daysUntilDue < 0) return 'overdue';
@@ -65,31 +65,25 @@ export function computeReminder(action, lastEntry) {
   };
 }
 
-const STATUS_ICONS = {
-  overdue: 'alert-circle',
-  warning: 'time',
-  ok: 'checkmark-circle',
-};
-
 export default function ActionButton({ action, onPress, onRecordLongPress, onHistoryPress, onLongPress, lastEntry }) {
   const { status, dueLabel, everyLabel } = computeReminder(action, lastEntry);
   const palette = statusColors[status] || statusColors.neutral;
   const isConfigurable = action.is_configurable === 1;
+  // Le bouton se colore seulement quand il y a quelque chose à faire
+  const isUrgent = status === 'overdue' || status === 'warning';
+  const lastLabel = formatRelativeDate(lastEntry?.created_at);
 
   return (
     <View style={styles.card}>
-      {/* Barre d'accent : la couleur seule porte l'urgence */}
-      <View style={[styles.accentBar, { backgroundColor: palette.main }]} />
-
-      {/* Zone principale : ouvre l'historique */}
+      {/* Zone principale : ouvre la page de l'action (réglages + historique) */}
       <TouchableOpacity
         style={styles.body}
         onPress={onHistoryPress}
-        onLongPress={onLongPress}
+        onLongPress={onLongPress || onHistoryPress}
         activeOpacity={0.6}
-        accessibilityLabel={`${action.name}, ${formatRelativeDate(lastEntry?.created_at)}${dueLabel ? `, ${dueLabel}` : ''}`}
+        accessibilityLabel={`${action.name}, ${lastLabel}${dueLabel ? `, ${dueLabel}` : ''}`}
         accessibilityRole="button"
-        accessibilityHint="Ouvre l'historique. Appui long pour plus d'options"
+        accessibilityHint="Ouvre l'action : réglages et historique"
       >
         <View style={styles.titleRow}>
           <Text style={styles.actionName} numberOfLines={1}>{action.name}</Text>
@@ -102,44 +96,42 @@ export default function ActionButton({ action, onPress, onRecordLongPress, onHis
         </View>
 
         <View style={styles.metaRow}>
-          <Ionicons name="time-outline" size={13} color={colors.textMuted} />
-          <Text style={styles.metaText} numberOfLines={1}>
-            {formatRelativeDate(lastEntry?.created_at)}
-          </Text>
+          {/* Pastille : la couleur porte l'urgence */}
+          <View style={[styles.dot, { backgroundColor: palette.main }]} />
+          {dueLabel && (
+            <Text style={[styles.dueText, { color: palette.text }]} numberOfLines={1}>
+              {dueLabel}
+              <Text style={styles.metaText}> · </Text>
+            </Text>
+          )}
+          <Text style={styles.metaText} numberOfLines={1}>{lastLabel}</Text>
         </View>
 
-        {(dueLabel || everyLabel) && (
-          <View style={styles.reminderRow}>
-            {dueLabel && (
-              <View style={[styles.duePill, { backgroundColor: palette.tint }]}>
-                <Ionicons name={STATUS_ICONS[status]} size={12} color={palette.text} />
-                <Text style={[styles.dueText, { color: palette.text }]} numberOfLines={1}>
-                  {dueLabel}
-                </Text>
-              </View>
-            )}
-            {everyLabel && (
-              <Text style={styles.everyText} numberOfLines={1}>{everyLabel}</Text>
-            )}
-          </View>
+        {everyLabel && (
+          <Text style={styles.everyText} numberOfLines={1}>{everyLabel}</Text>
         )}
       </TouchableOpacity>
 
       {/* Action principale : enregistrer une entrée.
           Appui long : choisir la date, pour une action faite hier. */}
       <TouchableOpacity
-        style={[styles.recordButton, { backgroundColor: palette.main }]}
+        style={[
+          styles.recordButton,
+          isUrgent
+            ? { borderColor: palette.main, backgroundColor: palette.tint }
+            : styles.recordButtonCalm,
+        ]}
         onPress={onPress}
         onLongPress={onRecordLongPress}
-        activeOpacity={0.8}
+        activeOpacity={0.7}
         accessibilityLabel={`Enregistrer ${action.name}`}
         accessibilityRole="button"
         accessibilityHint="Appui long pour choisir la date"
       >
         <Ionicons
-          name={isConfigurable ? 'add' : 'checkmark'}
-          size={30}
-          color={colors.textInverse}
+          name="checkmark"
+          size={24}
+          color={isUrgent ? palette.text : colors.warmGray700}
         />
       </TouchableOpacity>
     </View>
@@ -149,24 +141,20 @@ export default function ActionButton({ action, onPress, onRecordLongPress, onHis
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    alignItems: 'center',
     backgroundColor: colors.surface,
-    marginHorizontal: spacing.lg,
-    marginVertical: spacing.xs + 2,
     borderRadius: borderRadius.lg,
-    overflow: 'hidden',
-    ...shadows.sm,
-  },
-  accentBar: {
-    width: 5,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingRight: spacing.md,
   },
   body: {
     flex: 1,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.md + 2,
     paddingLeft: spacing.lg,
     paddingRight: spacing.sm,
     justifyContent: 'center',
-    minHeight: touchTargets.xlarge,
+    minHeight: touchTargets.xlarge + spacing.sm,
   },
   titleRow: {
     flexDirection: 'row',
@@ -175,47 +163,48 @@ const styles = StyleSheet.create({
   },
   actionName: {
     color: colors.textPrimary,
-    fontSize: typography.sizes.lg,
+    fontSize: typography.sizes.md + 1,
     fontWeight: typography.weights.semibold,
     flexShrink: 1,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: 3,
+    marginTop: 4,
   },
-  metaText: {
-    color: colors.textSecondary,
-    fontSize: typography.sizes.sm,
-  },
-  reminderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginTop: spacing.sm,
-  },
-  duePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: borderRadius.full,
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 6,
   },
   dueText: {
-    fontSize: typography.sizes.xs,
+    fontSize: typography.sizes.sm,
     fontWeight: typography.weights.semibold,
+    flexShrink: 0,
   },
-  everyText: {
+  metaText: {
     color: colors.textMuted,
-    fontSize: typography.sizes.xs,
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.regular,
     flexShrink: 1,
   },
+  everyText: {
+    marginTop: 2,
+    marginLeft: 14,
+    color: colors.textMuted,
+    fontSize: typography.sizes.xs + 1,
+  },
   recordButton: {
-    width: 72,
+    width: touchTargets.comfortable,
+    height: touchTargets.comfortable,
+    borderRadius: touchTargets.comfortable / 2,
+    borderWidth: 2,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  recordButtonCalm: {
+    borderColor: colors.border,
+    backgroundColor: colors.warmGray50,
   },
 });

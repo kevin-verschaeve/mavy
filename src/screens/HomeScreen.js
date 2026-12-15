@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   FlatList,
+  ScrollView,
   TextInput,
   TouchableOpacity,
   Alert,
@@ -17,6 +18,7 @@ import { recordEntry } from '../services/quickRecordService';
 import { requestReschedule } from '../services/notificationService';
 import { refreshFavoritesWidget } from '../widget/refreshFavoritesWidget';
 import { useToast } from '../components/Toast';
+import { onActionsChanged } from '../utils/dataEvents';
 import Loading from '../components/Loading';
 import SearchBar from '../components/SearchBar';
 import Input from '../components/Input';
@@ -30,10 +32,9 @@ import {
   spacing,
   typography,
   borderRadius,
-  shadows
+  shadows,
+  touchTargets,
 } from '../constants/theme';
-
-const MAX_SIDEBAR_FAVORITES = 5;
 
 export default function HomeScreen({ navigation }) {
   const [categories, setCategories] = useState([]);
@@ -65,6 +66,9 @@ export default function HomeScreen({ navigation }) {
     });
     return unsubscribe;
   }, [navigation]);
+
+  // Un favori ajouté ou une action archivée ailleurs change les pastilles
+  useEffect(() => onActionsChanged(loadCategories), []);
 
   const loadCategories = async () => {
     try {
@@ -117,7 +121,7 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  // Barre latérale : cibles larges et empilées, pour enregistrer d'un seul tap du pouce.
+  // Appui long sur un favori : ouvrir sa catégorie.
   const handleFavoriteLongPress = (action) => {
     navigation.navigate('Category', {
       categoryId: action.category_id,
@@ -125,27 +129,33 @@ export default function HomeScreen({ navigation }) {
     });
   };
 
+  // Favoris en pastilles horizontales : un tap enregistre, sans quitter l'accueil.
   const renderFavorites = () => {
-    if (favorites.length === 0) return null;
+    if (favorites.length === 0 || searchQuery.trim()) return null;
     return (
-      <View style={styles.sidebar}>
-        <Text style={styles.sidebarTitle}>Favoris</Text>
-        {favorites.slice(0, MAX_SIDEBAR_FAVORITES).map((action) => (
-          <TouchableOpacity
-            key={action.id}
-            style={styles.favoriteItem}
-            onPress={() => handleFavoritePress(action)}
-            onLongPress={() => handleFavoriteLongPress(action)}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={`Enregistrer ${action.name}`}
-            accessibilityHint="Appui long pour ouvrir la catégorie"
-
-          >
-            <Text style={styles.favoriteName} numberOfLines={2}>{action.name}</Text>
-            <Text style={styles.favoriteCategory} numberOfLines={1}>{action.category_name}</Text>
-          </TouchableOpacity>
-        ))}
+      <View>
+        <Text style={styles.sectionLabel}>Favoris</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.favoritesRow}
+        >
+          {favorites.map((action) => (
+            <TouchableOpacity
+              key={action.id}
+              style={styles.favoriteChip}
+              onPress={() => handleFavoritePress(action)}
+              onLongPress={() => handleFavoriteLongPress(action)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Enregistrer ${action.name}`}
+              accessibilityHint="Appui long pour ouvrir la catégorie"
+            >
+              <Ionicons name="checkmark" size={18} color={colors.primary} />
+              <Text style={styles.favoriteName} numberOfLines={1}>{action.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       </View>
     );
   };
@@ -260,24 +270,35 @@ export default function HomeScreen({ navigation }) {
 
   const renderCategory = ({ item, index }) => {
     const accentColor = item.color || getCategoryColor(index);
+    const isFirst = index === 0;
+    const isLast = index === filteredCategories.length - 1;
 
     return (
       <TouchableOpacity
-        style={[styles.categoryCard, { borderColor: accentColor }]}
+        style={[
+          styles.categoryRow,
+          isFirst && styles.categoryRowFirst,
+          isLast && styles.categoryRowLast,
+        ]}
         onPress={() => navigation.navigate('Category', {
           categoryId: item.id,
           categoryName: item.name,
           colorIndex: index
         })}
         onLongPress={() => setMenuCategory(item)}
-        activeOpacity={0.7}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        accessibilityHint="Appui long pour plus d'options"
       >
-        {item.icon && (
-          <View style={[styles.categoryIconContainer, { backgroundColor: accentColor + '20' }]}>
-            <Ionicons name={item.icon} size={28} color={accentColor} />
-          </View>
-        )}
-        <Text style={styles.categoryName} numberOfLines={2}>{item.name}</Text>
+        <View style={[styles.categoryIconContainer, { backgroundColor: accentColor + '1f' }]}>
+          {item.icon
+            ? <Ionicons name={item.icon} size={20} color={accentColor} />
+            : <Text style={[styles.categoryInitial, { color: accentColor }]}>
+                {item.name.trim().charAt(0).toUpperCase()}
+              </Text>}
+        </View>
+        <Text style={styles.categoryName} numberOfLines={1}>{item.name}</Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.warmGray400} />
       </TouchableOpacity>
     );
   };
@@ -304,7 +325,6 @@ export default function HomeScreen({ navigation }) {
     <View style={styles.container}>
       <Header
         title="Catégories"
-        count={categories.length}
         onAdd={() => setShowAddForm(!showAddForm)}
         addOpen={showAddForm}
         extended
@@ -361,16 +381,24 @@ export default function HomeScreen({ navigation }) {
           </Pressable>
         )}
 
-        <View style={styles.mainRow}>
         <Pressable style={styles.listContainer} onPress={handleOutsidePress}>
           <FlatList
             data={filteredCategories}
             renderItem={renderCategory}
             keyExtractor={(item) => item.id.toString()}
-            numColumns={2}
-            columnWrapperStyle={styles.row}
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={
+              <>
+                {renderFavorites()}
+                {filteredCategories.length > 0 && (
+                  <Text style={styles.sectionLabel}>
+                    {searchQuery.trim() ? 'Résultats' : 'Toutes'} · {filteredCategories.length}
+                  </Text>
+                )}
+              </>
+            }
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Ionicons name="folder-open-outline" size={64} color={colors.textMuted} />
@@ -386,8 +414,6 @@ export default function HomeScreen({ navigation }) {
             }
           />
         </Pressable>
-        {renderFavorites()}
-        </View>
       </View>
 
       <Modal
@@ -511,7 +537,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    marginTop: -spacing.md,
   },
   listContainer: {
     flex: 1,
@@ -551,74 +576,73 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   list: {
-    padding: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingRight: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.huge,
   },
-  row: {
-    justifyContent: 'space-between',
-  },
-  mainRow: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  sidebar: {
-    width: 84,
-    backgroundColor: colors.warmGray200,
-    borderTopLeftRadius: borderRadius.xl,
-    borderBottomLeftRadius: borderRadius.xl,
-    paddingTop: spacing.sm,
-    paddingHorizontal: spacing.xs,
-  },
-  sidebarTitle: {
-    alignSelf: 'center',
-    marginBottom: spacing.xs,
-    fontSize: typography.sizes.xs,
+  sectionLabel: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+    fontSize: typography.sizes.sm,
     fontWeight: typography.weights.bold,
     color: colors.textSecondary,
     textTransform: 'uppercase',
+    letterSpacing: 0.6,
   },
-  favoriteItem: {
-    height: 64,
+  favoritesRow: {
+    gap: spacing.sm,
+    paddingRight: spacing.xl,
+  },
+  favoriteChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    minHeight: touchTargets.minimum,
+    paddingHorizontal: spacing.md + 2,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.lg,
-    paddingHorizontal: spacing.xs,
-    marginBottom: spacing.sm,
-    ...shadows.sm,
-  },
-  favoriteCategory: {
-    fontSize: typography.sizes.xs,
-    color: colors.textMuted,
-    textAlign: 'center',
+    maxWidth: 220,
   },
   favoriteName: {
-    fontSize: typography.sizes.sm,
+    flexShrink: 1,
+    fontSize: typography.sizes.sm + 1,
     fontWeight: typography.weights.semibold,
     color: colors.textPrimary,
-    textAlign: 'center',
   },
-  categoryCard: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xl,
-    borderWidth: 2,
-    borderColor: colors.border,
+  categoryRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.sm,
-    marginBottom: spacing.md,
-    width: '48%',
-    aspectRatio: 1,
-    ...shadows.sm,
+    gap: spacing.md + 2,
+    minHeight: 60,
+    paddingHorizontal: spacing.md + 2,
+    backgroundColor: colors.surface,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+    borderBottomColor: colors.borderLight,
+  },
+  categoryRowFirst: {
+    borderTopWidth: 1,
+    borderTopLeftRadius: borderRadius.lg,
+    borderTopRightRadius: borderRadius.lg,
+  },
+  categoryRowLast: {
+    borderBottomColor: colors.border,
+    borderBottomLeftRadius: borderRadius.lg,
+    borderBottomRightRadius: borderRadius.lg,
   },
   categoryIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: borderRadius.lg,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: spacing.sm,
+  },
+  categoryInitial: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.heavy,
   },
   centeredOverlay: {
     flex: 1,
@@ -666,10 +690,10 @@ const styles = StyleSheet.create({
     fontWeight: typography.weights.medium,
   },
   categoryName: {
-    fontSize: typography.sizes.md,
-    fontWeight: typography.weights.bold,
+    flex: 1,
+    fontSize: typography.sizes.md + 1,
+    fontWeight: typography.weights.semibold,
     color: colors.textPrimary,
-    textAlign: 'center',
   },
   emptyContainer: {
     alignItems: 'center',

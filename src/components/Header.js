@@ -1,310 +1,232 @@
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, gradients, spacing, typography, borderRadius, touchTargets, shadows } from '../constants/theme';
+import { colors, spacing, typography, borderRadius, touchTargets } from '../constants/theme';
 
 /**
  * Unified Header component for all screens.
  *
+ * Design « Clair & calme » : en-tête clair fondu dans le fond de l'écran.
+ * Ligne du haut : « Mavy » ou « Retour », badge DEV à droite.
+ * Ligne du titre : grand titre à gauche, boutons ronds à droite.
+ *
  * Props:
  *   title        (string)   – main title text
  *   subtitle     (string)   – small label above title; null = no subtitle row
- *   count        (number)   – count badge next to title; null = no badge
+ *   count        (number)   – count shown next to the title; null = none
+ *   meta         (node)     – optional line under the title (ex. « 5 actions · 1 en retard »)
  *   onBack       (function) – back button handler; null = no back button
  *   onAdd        (function) – add button handler; null = no add button
  *   addOpen      (boolean)  – show × instead of + in the add button
- *   extended     (boolean)  – HomeScreen layout (large title, rounded bottom, info chip)
- *   onInfo       (function) – « À propos » chip under the title (extended only)
- *   onArchives   (function) – « Archives » chip under the title (extended only)
+ *   extended     (boolean)  – HomeScreen: larger title, Archives / À propos buttons
+ *   onInfo       (function) – « À propos » button (extended only)
+ *   onArchives   (function) – « Archives » button (extended only)
+ *   onMore       (function) – « ··· » button for secondary options
  */
 export default function Header({
   title,
   subtitle = null,
   count = null,
+  meta = null,
   onBack = null,
   onAdd = null,
   addOpen = false,
   extended = false,
   onInfo = null,
   onArchives = null,
+  onMore = null,
 }) {
-  const gradientColors = __DEV__ ? ['#064e3b', '#065f46'] : gradients.night;
-
   const DevBadge = () => __DEV__ ? (
     <View style={styles.devBadge}>
       <Text style={styles.devBadgeText}>DEV</Text>
     </View>
   ) : null;
 
-  const CountBadge = () => count !== null ? (
-    <View style={styles.countBadge}>
-      <Text style={styles.countBadgeText}>{count}</Text>
-    </View>
-  ) : null;
-
   const AddButton = () => {
     if (!onAdd) return null;
-
-    if (extended) {
-      return (
-        <TouchableOpacity
-          style={styles.addButtonLarge}
-          onPress={onAdd}
-          accessibilityLabel="Ajouter"
-          accessibilityRole="button"
-        >
-          <LinearGradient colors={gradients.primary} style={styles.addButtonLargeGradient}>
-            <Ionicons name="add" size={32} color={colors.textInverse} />
-          </LinearGradient>
-        </TouchableOpacity>
-      );
-    }
-
     return (
       <TouchableOpacity
-        style={styles.addButtonSmall}
+        style={styles.addButton}
         onPress={onAdd}
-        accessibilityLabel="Ajouter"
+        activeOpacity={0.8}
+        accessibilityLabel={addOpen ? 'Fermer' : 'Ajouter'}
         accessibilityRole="button"
       >
-        <LinearGradient colors={gradients.primary} style={styles.addButtonSmallGradient}>
-          <Text style={styles.addButtonText}>{addOpen ? '×' : '+'}</Text>
-        </LinearGradient>
+        <Ionicons name={addOpen ? 'close' : 'add'} size={26} color={colors.textInverse} />
       </TouchableOpacity>
     );
   };
 
-  if (extended) {
-    return (
-      <>
-        <StatusBar barStyle="light-content" />
-        <LinearGradient
-          colors={gradientColors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.containerExtended}
-        >
-          <View style={styles.contentExtended}>
-            <View style={styles.extendedLeft}>
-              <View style={styles.titleRow}>
-                <Text style={styles.titleExtended}>{title}</Text>
-                <CountBadge />
-                <DevBadge />
-              </View>
-              <View style={styles.chipsRow}>
-                {onInfo && (
-                  <TouchableOpacity
-                    style={styles.chipButton}
-                    onPress={onInfo}
-                    activeOpacity={0.7}
-                    accessibilityLabel="À propos"
-                    accessibilityRole="button"
-                  >
-                    <Ionicons name="information-circle-outline" size={16} color={colors.textInverse} />
-                  </TouchableOpacity>
-                )}
-                {onArchives && (
-                  <TouchableOpacity
-                    style={[styles.chipButton, onInfo && styles.chipSpacing]}
-                    onPress={onArchives}
-                    activeOpacity={0.7}
-                    accessibilityLabel="Archives"
-                    accessibilityRole="button"
-                  >
-                    <Ionicons name="archive-outline" size={16} color={colors.textInverse} />
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
-            <AddButton />
-          </View>
-        </LinearGradient>
-      </>
-    );
-  }
+  const RoundButton = ({ icon, onPress, label }) => (
+    <TouchableOpacity
+      style={styles.roundButton}
+      onPress={onPress}
+      activeOpacity={0.7}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+    >
+      <Ionicons name={icon} size={20} color={colors.textSecondary} />
+    </TouchableOpacity>
+  );
 
-  // Standard layout
+  // Même structure sur tous les écrans :
+  //   1. ligne du haut : « Mavy » (accueil) ou « ‹ Retour », badge DEV à droite ;
+  //   2. ligne du titre : titre à gauche, boutons d'action à droite ;
+  //   3. éventuelle ligne de résumé (meta).
+  const hasActions = onArchives || onInfo || onMore || onAdd;
+
   return (
     <>
-      <StatusBar barStyle="light-content" />
-      <LinearGradient
-        colors={gradientColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.container}
-      >
-        <View style={styles.content}>
-          {/* Left: back button or spacer */}
-          <View style={styles.leftSection}>
-            {onBack && (
-              <TouchableOpacity style={styles.backButton} onPress={onBack} accessibilityLabel="Retour">
-                <Ionicons name="arrow-back" size={28} color={colors.textInverse} />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Center: subtitle + title */}
-          <View style={styles.middleSection}>
-            {subtitle && (
-              <View style={styles.subtitleRow}>
-                <Text style={styles.subtitle}>{subtitle}</Text>
-                <DevBadge />
-              </View>
-            )}
-            <View style={styles.titleRow}>
-              <Text style={styles.title} numberOfLines={1}>{title}</Text>
-              <CountBadge />
-              {!subtitle && <DevBadge />}
-            </View>
-          </View>
-
-          {/* Right: add button or spacer */}
-          <View style={styles.rightSection}>
-            <AddButton />
-          </View>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
+      <View style={styles.container}>
+        <View style={styles.topRow}>
+          {onBack ? (
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={onBack}
+              accessibilityLabel="Retour"
+              accessibilityRole="button"
+            >
+              <Ionicons name="chevron-back" size={24} color={colors.primary} />
+              <Text style={styles.backText}>Retour</Text>
+            </TouchableOpacity>
+          ) : (
+            <Text style={styles.appLabel}>Mavy</Text>
+          )}
+          <DevBadge />
         </View>
-      </LinearGradient>
+
+        {subtitle && (
+          <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
+        )}
+
+        <View style={styles.titleRow}>
+          <Text
+            style={[styles.title, extended && styles.titleLarge]}
+            numberOfLines={extended ? 1 : 2}
+            adjustsFontSizeToFit={extended}
+            minimumFontScale={0.75}
+          >
+            {title}
+            {count !== null && <Text style={styles.count}>  {count}</Text>}
+          </Text>
+          {hasActions && (
+            <View style={styles.actions}>
+              {extended && onArchives && <RoundButton icon="archive-outline" onPress={onArchives} label="Archives" />}
+              {extended && onInfo && <RoundButton icon="information-circle-outline" onPress={onInfo} label="À propos" />}
+              {onMore && <RoundButton icon="ellipsis-horizontal" onPress={onMore} label="Plus d'options" />}
+              <AddButton />
+            </View>
+          )}
+        </View>
+
+        {meta && (typeof meta === 'string'
+          ? <Text style={styles.meta}>{meta}</Text>
+          : meta)}
+      </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  // ── Extended (HomeScreen) ────────────────────────────────────────────
-  containerExtended: {
-    paddingTop: spacing.huge + spacing.lg,
-    paddingBottom: spacing.xxl,
+  container: {
+    paddingTop: spacing.huge - spacing.sm,
+    paddingBottom: spacing.sm,
     paddingHorizontal: spacing.xl,
-    borderBottomLeftRadius: borderRadius.xxl,
-    borderBottomRightRadius: borderRadius.xxl,
-  },
-  contentExtended: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  extendedLeft: {
-    flex: 1,
-  },
-  titleExtended: {
-    fontSize: typography.sizes.xxxl,
-    fontWeight: typography.weights.bold,
-    color: colors.textInverse,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  chipButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: borderRadius.md,
-    alignSelf: 'flex-start',
-  },
-  chipSpacing: {
-    marginLeft: spacing.sm,
-  },
-  addButtonLarge: {
-    ...shadows.primary,
-  },
-  addButtonLargeGradient: {
-    width: touchTargets.large,
-    height: touchTargets.large,
-    borderRadius: borderRadius.lg,
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: colors.background,
   },
 
-  // ── Standard ─────────────────────────────────────────────────────────
-  container: {
-    paddingTop: spacing.huge,
-    paddingBottom: spacing.xl,
-    paddingHorizontal: spacing.xl,
-  },
-  content: {
+  // ── Ligne du haut ────────────────────────────────────────────────────
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: touchTargets.minimum,
   },
-  leftSection: {
-    width: touchTargets.minimum,
-    alignItems: 'flex-start',
-  },
-  middleSection: {
-    flex: 1,
-  },
-  rightSection: {
-    width: touchTargets.minimum,
-    alignItems: 'flex-end',
+  appLabel: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.bold,
+    color: colors.textSecondary,
+    letterSpacing: 0.3,
   },
   backButton: {
-    width: touchTargets.minimum,
-    height: touchTargets.minimum,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  subtitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.xs,
+    minHeight: touchTargets.minimum,
+    marginLeft: -spacing.sm,
+    paddingRight: spacing.md,
   },
+  backText: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.semibold,
+    color: colors.primary,
+  },
+
+  // ── Ligne du titre ───────────────────────────────────────────────────
   subtitle: {
     fontSize: typography.sizes.sm,
-    color: colors.warmGray400,
+    fontWeight: typography.weights.semibold,
+    color: colors.textSecondary,
+    marginBottom: 2,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.md,
   },
   title: {
-    fontSize: typography.sizes.xxl,
-    fontWeight: typography.weights.bold,
-    color: colors.textInverse,
-    flexShrink: 1,
+    flex: 1,
+    fontSize: 28,
+    fontWeight: typography.weights.heavy,
+    letterSpacing: -0.5,
+    color: colors.textPrimary,
   },
-  addButtonSmall: {
-    borderRadius: touchTargets.minimum / 2,
-    overflow: 'hidden',
-    ...shadows.primary,
+  titleLarge: {
+    fontSize: typography.sizes.xxxl,
   },
-  addButtonSmallGradient: {
+  count: {
+    fontWeight: typography.weights.semibold,
+    color: colors.textMuted,
+  },
+  meta: {
+    marginTop: 2,
+    fontSize: typography.sizes.sm,
+    color: colors.textSecondary,
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  roundButton: {
     width: touchTargets.minimum,
     height: touchTargets.minimum,
+    borderRadius: touchTargets.minimum / 2,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  addButtonText: {
-    color: colors.textInverse,
-    fontSize: typography.sizes.xxl,
-    fontWeight: typography.weights.medium,
+  addButton: {
+    width: touchTargets.minimum,
+    height: touchTargets.minimum,
+    borderRadius: touchTargets.minimum / 2,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
-  // ── Shared badges ─────────────────────────────────────────────────────
-  countBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: borderRadius.md,
-    marginLeft: spacing.sm,
-  },
-  countBadgeText: {
-    fontSize: typography.sizes.sm,
-    fontWeight: typography.weights.bold,
-    color: colors.textInverse,
-  },
+  // ── Badge dev ────────────────────────────────────────────────────────
   devBadge: {
-    backgroundColor: '#10b981',
+    backgroundColor: colors.success,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: borderRadius.sm,
-    marginLeft: spacing.sm,
   },
   devBadgeText: {
     fontSize: typography.sizes.xs,
     fontWeight: typography.weights.bold,
-    color: '#ffffff',
+    color: colors.textInverse,
     letterSpacing: 1,
   },
 });

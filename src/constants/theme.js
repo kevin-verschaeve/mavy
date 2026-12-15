@@ -1,136 +1,137 @@
 /**
- * Mavy Design System - "Warm Modern"
+ * Mavy Design System - "Clair & calme"
  *
  * Direction artistique:
- * - Palette chaude et accueillante
- * - Dégradés subtils pour la profondeur
- * - Ombres colorées et douces
- * - Coins arrondis généreux
- * - Contraste élevé pour la lisibilité
+ * - Fond clair, un seul accent (vert-bleu)
+ * - Aplats plutôt que dégradés, ombres très discrètes
+ * - Grands titres, listes groupées en cartes blanches bordées
+ * - La couleur est réservée à l'urgence des rappels
  */
 
 // Palette de couleurs principale
 export const colors = {
-  // Couleurs primaires - Indigo/Violet chaud
-  primary: '#6366f1',
-  primaryLight: '#a5b4fc',
-  primaryDark: '#4f46e5',
-  primaryGradientStart: '#6366f1',
-  primaryGradientEnd: '#8b5cf6',
+  // Couleur primaire : un seul accent, vert-bleu profond
+  primary: '#0f766e',
+  primaryLight: '#ccfbf1',
+  primaryDark: '#115e59',
+  primaryGradientStart: '#0f766e',
+  primaryGradientEnd: '#0f766e',
 
-  // Accent - Corail/Orange chaud pour les CTAs
-  accent: '#f97316',
-  accentLight: '#fed7aa',
-  accentDark: '#ea580c',
-  accentGradientStart: '#f97316',
-  accentGradientEnd: '#fb923c',
+  // Accent secondaire (rarement utilisé)
+  accent: '#c2410c',
+  accentLight: '#ffedd5',
+  accentDark: '#9a3412',
+  accentGradientStart: '#c2410c',
+  accentGradientEnd: '#c2410c',
 
-  // Succès - Émeraude
-  success: '#10b981',
-  successLight: '#d1fae5',
-  successDark: '#059669',
+  // Succès
+  success: '#16a34a',
+  successLight: '#dcfce7',
+  successDark: '#15803d',
 
-  // Danger - Rouge corail
-  danger: '#f43f5e',
-  dangerLight: '#fecdd3',
-  dangerDark: '#e11d48',
+  // Danger
+  danger: '#dc2626',
+  dangerLight: '#fee2e2',
+  dangerDark: '#b91c1c',
 
-  // Warning - Ambre
-  warning: '#f59e0b',
+  // Warning
+  warning: '#d97706',
   warningLight: '#fef3c7',
 
-  // Neutres chauds
+  // Neutres (gris légèrement chaud). Les noms sont conservés pour ne pas
+  // toucher aux écrans qui les utilisent.
   warmGray50: '#fafaf9',
-  warmGray100: '#f5f5f4',
-  warmGray200: '#e7e5e4',
-  warmGray300: '#d6d3d1',
-  warmGray400: '#a8a29e',
-  warmGray500: '#78716c',
-  warmGray600: '#57534e',
-  warmGray700: '#44403c',
-  warmGray800: '#292524',
-  warmGray900: '#1c1917',
+  warmGray100: '#f1f1ef',
+  warmGray200: '#e7e7e4',
+  warmGray300: '#d4d4d0',
+  warmGray400: '#a1a1aa',
+  warmGray500: '#71717a',
+  warmGray600: '#52525b',
+  warmGray700: '#3f3f46',
+  warmGray800: '#27272a',
+  warmGray900: '#18181b',
 
   // Couleurs de fond
-  background: '#faf9f7',
-  backgroundSecondary: '#f5f3f0',
+  background: '#f7f7f5',
+  backgroundSecondary: '#ececea',
   surface: '#ffffff',
   surfaceElevated: '#ffffff',
 
-  // Header sombre pour contraste
-  headerBackground: '#1c1917',
-  headerText: '#ffffff',
+  // En-tête clair, fondu dans le fond de l'écran
+  headerBackground: '#f7f7f5',
+  headerText: '#18181b',
 
   // Couleurs de texte
-  textPrimary: '#1c1917',
-  textSecondary: '#57534e',
-  textMuted: '#a8a29e',
+  textPrimary: '#18181b',
+  textSecondary: '#52525b',
+  textMuted: '#71717a',
   textInverse: '#ffffff',
   textOnPrimary: '#ffffff',
 
   // Bordures
-  border: '#e7e5e4',
-  borderLight: '#f5f5f4',
-  borderFocus: '#6366f1',
+  border: '#e4e4e7',
+  borderLight: '#f1f1ef',
+  borderFocus: '#0f766e',
 
   // Overlays
-  overlay: 'rgba(28, 25, 23, 0.5)',
-  overlayLight: 'rgba(28, 25, 23, 0.1)',
+  overlay: 'rgba(24, 24, 27, 0.45)',
+  overlayLight: 'rgba(24, 24, 27, 0.08)',
 };
 
 /**
  * Couleurs de statut des rappels.
  *
- * La couleur porte l'information d'urgence : elle pilote la barre d'accent,
- * le bouton d'enregistrement et le texte de l'échéance sur chaque carte.
- * `tint` est un fond très clair, lisible derrière du texte `main`.
+ * La couleur porte l'information d'urgence : elle pilote la pastille, le
+ * bouton d'enregistrement et le texte de l'échéance sur chaque carte.
+ * `tint` est un fond très clair, lisible derrière du texte `text`.
  */
 export const statusColors = {
   overdue: {
-    main: '#e11d48',
-    tint: '#fff1f2',
-    text: '#be123c',
+    main: '#dc2626',
+    tint: '#fef2f2',
+    text: '#b91c1c',
   },
   warning: {
-    main: '#f59e0b',
+    main: '#d97706',
     tint: '#fffbeb',
     text: '#b45309',
   },
   ok: {
-    main: '#10b981',
-    tint: '#ecfdf5',
-    text: '#047857',
+    main: '#16a34a',
+    tint: '#f0fdf4',
+    text: '#15803d',
   },
   neutral: {
-    main: '#a8a29e',
-    tint: '#f5f5f4',
-    text: '#57534e',
+    main: '#a1a1aa',
+    tint: '#fafafa',
+    text: '#52525b',
   },
 };
 
-// Dégradés prédéfinis
+// Dégradés : le design est plat, les « dégradés » sont des aplats.
+// Les clés sont conservées pour les composants qui utilisent LinearGradient.
 export const gradients = {
-  primary: ['#6366f1', '#8b5cf6'],
-  accent: ['#f97316', '#fb923c'],
-  sunset: ['#f97316', '#f43f5e'],
-  ocean: ['#06b6d4', '#6366f1'],
-  forest: ['#10b981', '#06b6d4'],
-  night: ['#1c1917', '#44403c'],
-  card: ['#ffffff', '#fafaf9'],
+  primary: ['#0f766e', '#0f766e'],
+  accent: ['#c2410c', '#c2410c'],
+  sunset: ['#c2410c', '#dc2626'],
+  ocean: ['#2563eb', '#2563eb'],
+  forest: ['#16a34a', '#16a34a'],
+  night: ['#18181b', '#3f3f46'],
+  card: ['#ffffff', '#ffffff'],
 };
 
 // Couleurs pour les catégories (palette variée)
 export const categoryColors = [
-  '#6366f1', // Indigo
-  '#8b5cf6', // Violet
-  '#ec4899', // Pink
-  '#f43f5e', // Rose
-  '#f97316', // Orange
-  '#eab308', // Jaune
-  '#22c55e', // Vert
-  '#14b8a6', // Teal
-  '#06b6d4', // Cyan
-  '#3b82f6', // Bleu
+  '#2563eb', // Bleu
+  '#c2410c', // Orange
+  '#7c3aed', // Violet
+  '#be123c', // Rose
+  '#15803d', // Vert
+  '#a16207', // Ocre
+  '#0e7490', // Cyan
+  '#4f46e5', // Indigo
+  '#be185d', // Framboise
+  '#0f766e', // Teal
 ];
 
 export const spacing = {
@@ -187,43 +188,49 @@ export const touchTargets = {
   xlarge: 64,
 };
 
-// Ombres avec teinte colorée
+// Ombres discrètes et neutres : le relief vient surtout des bordures
 export const shadows = {
   sm: {
-    elevation: 2,
-    shadowColor: '#78716c',
+    elevation: 1,
+    shadowColor: '#18181b',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
   },
   md: {
-    elevation: 4,
-    shadowColor: '#78716c',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
+    elevation: 2,
+    shadowColor: '#18181b',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
   },
   lg: {
-    elevation: 8,
-    shadowColor: '#78716c',
+    elevation: 6,
+    shadowColor: '#18181b',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
+    shadowOpacity: 0.12,
     shadowRadius: 16,
   },
-  // Ombre colorée pour les éléments primaires
+  xl: {
+    elevation: 12,
+    shadowColor: '#18181b',
+    shadowOffset: { width: 0, height: 16 },
+    shadowOpacity: 0.18,
+    shadowRadius: 28,
+  },
   primary: {
-    elevation: 4,
-    shadowColor: '#6366f1',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    elevation: 0,
+    shadowColor: '#0f766e',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
   },
   accent: {
-    elevation: 4,
-    shadowColor: '#f97316',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    elevation: 0,
+    shadowColor: '#c2410c',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
   },
 };
 

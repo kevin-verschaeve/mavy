@@ -7,6 +7,9 @@ import { colors, spacing, typography, borderRadius, shadows, animation } from '.
 const ToastContext = createContext(null);
 
 const TOAST_DURATION = 3000;
+// Un message avec bouton (« Annuler ») reste plus longtemps : le temps de lire
+// puis d'atteindre le bouton.
+const TOAST_WITH_ACTION_DURATION = 5000;
 const ENTER_OFFSET = 24;
 
 /**
@@ -18,13 +21,22 @@ const ENTER_OFFSET = 24;
  *
  * Un seul message à la fois : pour des confirmations de 3s, empiler ne fait
  * qu'ajouter du bruit. Un nouveau message remplace le précédent.
+ *
+ * `showToast(message, type, { actionLabel, onAction })` ajoute un bouton au
+ * message, par exemple « Annuler » après un archivage.
  */
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
   const toastId = useRef(0);
 
-  const showToast = useCallback((message, type = 'success') => {
-    setToast({ id: toastId.current++, message, type });
+  const showToast = useCallback((message, type = 'success', options = {}) => {
+    setToast({
+      id: toastId.current++,
+      message,
+      type,
+      actionLabel: options.actionLabel || null,
+      onAction: options.onAction || null,
+    });
   }, []);
 
   const hideToast = useCallback((id) => {
@@ -74,7 +86,7 @@ function Snackbar({ toast, onHide }) {
     const timeout = setTimeout(() => {
       dismissed = true;
       animateTo(0, ENTER_OFFSET, onHide);
-    }, TOAST_DURATION);
+    }, toast.onAction ? TOAST_WITH_ACTION_DURATION : TOAST_DURATION);
 
     return () => {
       clearTimeout(timeout);
@@ -106,6 +118,19 @@ function Snackbar({ toast, onHide }) {
         <Text style={styles.text} numberOfLines={2}>
           {toast.message}
         </Text>
+        {toast.onAction && (
+          <TouchableOpacity
+            onPress={() => {
+              onHide();
+              toast.onAction();
+            }}
+            style={styles.actionButton}
+            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+            accessibilityRole="button"
+          >
+            <Text style={styles.actionText}>{toast.actionLabel || 'Annuler'}</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           onPress={onHide}
           style={styles.closeButton}
@@ -160,5 +185,14 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     padding: spacing.xs,
+  },
+  actionButton: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  actionText: {
+    color: '#5eead4',
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.bold,
   },
 });
