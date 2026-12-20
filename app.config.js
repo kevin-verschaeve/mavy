@@ -47,7 +47,11 @@ export default {
               minHeight: '180dp',
               targetCellWidth: 4,
               targetCellHeight: 3,
-              resizeMode: 'horizontal|vertical'
+              resizeMode: 'horizontal|vertical',
+              // Les dates relatives (« Aujourd'hui », « Hier »…) sont figées au rendu :
+              // sans mise à jour périodique, elles ne vieillissent jamais.
+              // Une fois par jour suffit à les faire avancer.
+              updatePeriodMillis: 24 * 60 * 60 * 1000
             }
           ]
         }

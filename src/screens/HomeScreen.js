@@ -238,6 +238,8 @@ export default function HomeScreen({ navigation }) {
           onPress: async () => {
             try {
               await categoryService.delete(category.id);
+              requestReschedule();
+              refreshFavoritesWidget();
               loadCategories();
               showToast('Catégorie supprimée');
             } catch (error) {
