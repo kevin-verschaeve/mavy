@@ -50,8 +50,8 @@ export default {
               resizeMode: 'horizontal|vertical',
               // Les dates relatives (« Aujourd'hui », « Hier »…) sont figées au rendu :
               // sans mise à jour périodique, elles ne vieillissent jamais.
-              // 30 min est le minimum accepté par Android.
-              updatePeriodMillis: 30 * 60 * 1000
+              // Une fois par jour suffit à les faire avancer.
+              updatePeriodMillis: 24 * 60 * 60 * 1000
             }
           ]
         }
