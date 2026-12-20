@@ -46,6 +46,7 @@ import {
 import Header from '../components/Header';
 import { colors, statusColors, spacing, typography, borderRadius, shadows, touchTargets } from '../constants/theme';
 import { requestReschedule } from '../services/notificationService';
+import { refreshFavoritesWidget } from '../widget/refreshFavoritesWidget';
 
 // Échéance du prochain rappel, qu'il soit périodique (court depuis la dernière
 // entrée) ou à date fixe. Retourne null quand aucun rappel n'est configuré.
@@ -224,6 +225,7 @@ export default function ActionHistoryScreen({ route, navigation }) {
     try {
       await actionService.update(actionId, renameValue.trim());
       setRenameValue(null);
+      refreshFavoritesWidget();
       emitActionsChanged();
       loadData();
       showToast('Action renommée');
@@ -286,6 +288,7 @@ export default function ActionHistoryScreen({ route, navigation }) {
       const dateOnly = toISODate(date);
       await entryService.update(selectedEntry.id, dateOnly);
       requestReschedule();
+      refreshFavoritesWidget();
       setShowDatePicker(false);
       setSelectedEntry(null);
 
@@ -321,6 +324,7 @@ export default function ActionHistoryScreen({ route, navigation }) {
             try {
               await entryService.delete(entry.id);
               requestReschedule();
+              refreshFavoritesWidget();
               loadData();
               showToast('Entrée supprimée');
             } catch (error) {

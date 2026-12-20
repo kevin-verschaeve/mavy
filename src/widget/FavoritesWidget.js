@@ -2,8 +2,22 @@ import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 import { formatRelativeDate } from '../utils/dateUtils';
 
-// Un widget n'a pas de scroll : on borne la liste à ce qui tient dans une taille standard.
+// Un widget n'a pas de scroll : on borne la liste à ce qui tient dans sa hauteur réelle.
 export const MAX_WIDGET_FAVORITES = 6;
+
+// Hauteurs approximatives (dp), à la taille de police par défaut :
+// marge du widget (2 × 8) + titre (≈ 20 + 4), puis par ligne : padding (2 × 8)
+// + nom (≈ 17) + date (≈ 15) + marge basse (4).
+const CHROME_HEIGHT = 40;
+const ROW_HEIGHT = 52;
+// Hauteur minimale déclarée dans app.config.js, faute de mieux
+const DEFAULT_HEIGHT = 180;
+
+export function maxVisibleFavorites(height, fontScale = 1) {
+  const available = (height || DEFAULT_HEIGHT) - CHROME_HEIGHT * Math.max(fontScale || 1, 1);
+  const rows = Math.floor(available / (ROW_HEIGHT * Math.max(fontScale || 1, 1)));
+  return Math.min(MAX_WIDGET_FAVORITES, Math.max(1, rows));
+}
 
 // Reprend la palette « Clair & calme » de l'app (src/constants/theme.js)
 const COLORS = {
@@ -14,8 +28,8 @@ const COLORS = {
   primary: '#0f766e',
 };
 
-export function FavoritesWidget({ favorites, error }) {
-  const shown = favorites.slice(0, MAX_WIDGET_FAVORITES);
+export function FavoritesWidget({ favorites, error, height, fontScale }) {
+  const shown = favorites.slice(0, maxVisibleFavorites(height, fontScale));
 
   return (
     <FlexWidget

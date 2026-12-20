@@ -274,6 +274,18 @@ export function requestReschedule() {
 }
 
 /**
+ * Exécute tout de suite une replanification demandée par `requestReschedule`.
+ * Pour les appelants en tâche de fond (widget), où le minuteur ne survivrait
+ * pas à la fin de la tâche.
+ */
+export async function flushReschedule() {
+  if (!rescheduleTimer) return;
+  clearTimeout(rescheduleTimer);
+  rescheduleTimer = null;
+  await rescheduleAll().catch(() => {});
+}
+
+/**
  * État des rappels, pour la page « À propos » : sans lui, des notifications
  * coupées dans les réglages système restent invisibles depuis l'app.
  * @returns {Promise<{available: boolean, granted: boolean, canAskAgain: boolean,

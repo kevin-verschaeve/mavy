@@ -69,6 +69,9 @@ function HomeStack() {
       <Stack.Screen
         name="AddEntry"
         component={AddEntryScreen}
+        // Un lien du widget vers une autre action, AddEntry déjà ouvert, doit
+        // ouvrir un nouvel écran et non réutiliser celui de la première action.
+        getId={({ params }) => String(params?.action?.id ?? params?.actionId)}
         options={{ headerShown: false }}
       />
       <Stack.Screen

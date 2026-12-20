@@ -1,16 +1,22 @@
 import React from 'react';
 import { actionService } from '../services/actionService';
 import { refreshAppShortcuts } from '../services/appShortcuts';
-import { FavoritesWidget } from './FavoritesWidget';
 
 export const FAVORITES_WIDGET_NAME = 'Favorites';
 
-export async function renderFavorites() {
+// `widgetInfo` (fourni par la librairie) donne la taille réelle du widget posé,
+// pour n'afficher que les lignes qui y tiennent.
+// Le composant est chargé à la demande : `react-native-android-widget` exige son
+// module natif dès l'import, absent dans Expo Go. Un import en tête de fichier
+// ferait planter le démarrage (HomeScreen → quickRecordService → ce fichier).
+export async function renderFavorites(widgetInfo) {
+  const { FavoritesWidget } = require('./FavoritesWidget');
+  const size = { height: widgetInfo?.height, fontScale: widgetInfo?.screenInfo?.fontScale };
   try {
-    return <FavoritesWidget favorites={await actionService.getFavorites()} />;
+    return <FavoritesWidget favorites={await actionService.getFavorites()} {...size} />;
   } catch (error) {
     console.error('Widget : chargement des favoris impossible', error);
-    return <FavoritesWidget favorites={[]} error />;
+    return <FavoritesWidget favorites={[]} error {...size} />;
   }
 }
 

@@ -40,8 +40,8 @@ export default function AddEntryScreen({ route, navigation }) {
   };
 
   const loadFields = async () => {
+    let currentAction = action;
     try {
-      let currentAction = action;
       if (!currentAction) {
         currentAction = await actionService.getById(Number(route.params.actionId));
         if (!currentAction) throw new Error('Action non trouvée');
@@ -57,6 +57,13 @@ export default function AddEntryScreen({ route, navigation }) {
       });
       setFieldValues(initialValues);
     } catch (error) {
+      // Action supprimée entre-temps (lien du widget) : rien à saisir, on repart.
+      if (!currentAction) {
+        Alert.alert('Erreur', 'Cette action est introuvable', [{ text: 'OK', onPress: goBack }], {
+          cancelable: false,
+        });
+        return;
+      }
       Alert.alert('Erreur', 'Impossible de charger les champs');
     } finally {
       setLoading(false);
@@ -73,7 +80,8 @@ export default function AddEntryScreen({ route, navigation }) {
     }
   };
 
-  if (loading) {
+  // `action` reste vide si l'action n'a pu être chargée : l'alerte ramène en arrière.
+  if (loading || !action) {
     return <Loading message="Chargement des champs..." />;
   }
 
