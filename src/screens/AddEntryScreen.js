@@ -14,17 +14,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { actionFieldService } from '../services/actionFieldService';
 import { actionService } from '../services/actionService';
+import { entryService } from '../services/entryService';
 import { recordEntry } from '../services/quickRecordService';
 import { useToast } from '../components/Toast';
 import Loading from '../components/Loading';
 import Header from '../components/Header';
+import { parseISODate } from '../utils/dateUtils';
+import { isFilledNextTime, parseFieldValues, pickFieldValues } from '../utils/entryFields';
 import { colors, gradients, spacing, typography, borderRadius, shadows } from '../constants/theme';
+
+const formatEntryDate = (dateString) =>
+  parseISODate(dateString.slice(0, 10)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 
 export default function AddEntryScreen({ route, navigation }) {
   // Ouvert depuis le widget (lien profond), seul l'identifiant de l'action est fourni.
   const [action, setAction] = useState(route.params.action || null);
   const [fields, setFields] = useState([]);
   const [fieldValues, setFieldValues] = useState({});
+  // Dernière entrée, à compléter avec les champs « à remplir la prochaine fois »
+  const [previousEntry, setPreviousEntry] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const { showToast } = useToast();
@@ -52,12 +60,20 @@ export default function AddEntryScreen({ route, navigation }) {
         setAction(currentAction);
       }
       const data = await actionFieldService.getByAction(currentAction.id);
+      let previous = null;
+      if (data.some(isFilledNextTime)) {
+        [previous = null] = await entryService.getByAction(currentAction.id, { limit: 1 });
+      }
       setFields(data);
+      setPreviousEntry(previous);
 
-      // Initialiser les valeurs
+      // Initialiser les valeurs ; celles déjà notées sur l'entrée précédente sont reprises
+      const previousValues = parseFieldValues(previous);
       const initialValues = {};
       data.forEach(field => {
-        initialValues[field.field_name] = '';
+        initialValues[field.field_name] = isFilledNextTime(field)
+          ? previousValues[field.field_name] ?? ''
+          : '';
       });
       setFieldValues(initialValues);
     } catch (error) {
@@ -76,9 +92,29 @@ export default function AddEntryScreen({ route, navigation }) {
     }
   };
 
+  const currentFields = fields.filter((field) => !isFilledNextTime(field));
+  // Au tout premier enregistrement, il n'y a pas d'entrée précédente à compléter
+  const previousFields = previousEntry ? fields.filter(isFilledNextTime) : [];
+  const firstFieldId = (previousFields[0] ?? currentFields[0])?.id;
+
   const handleSubmit = async () => {
     try {
-      await recordEntry(action, null, null, fieldValues);
+      const previousUpdate = previousFields.length > 0
+        ? {
+            id: previousEntry.id,
+            fieldValues: {
+              ...parseFieldValues(previousEntry),
+              ...pickFieldValues(previousFields, fieldValues),
+            },
+          }
+        : null;
+      await recordEntry(
+        action,
+        null,
+        null,
+        pickFieldValues(currentFields, fieldValues),
+        previousUpdate
+      );
       showToast(`"${action.name}" enregistré`);
       goBack();
     } catch (error) {
@@ -90,6 +126,39 @@ export default function AddEntryScreen({ route, navigation }) {
   if (loading || !action) {
     return <Loading message="Chargement des champs..." />;
   }
+
+  const renderField = (field) => (
+    <View key={field.id} style={styles.fieldGroup}>
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>{field.field_name}</Text>
+        <View style={[
+          styles.fieldTypeBadge,
+          { backgroundColor: field.field_type === 'number' ? colors.accent + '20' : colors.primary + '20' }
+        ]}>
+          <Text style={[
+            styles.fieldTypeBadgeText,
+            { color: field.field_type === 'number' ? colors.accent : colors.primary }
+          ]}>
+            {field.field_type === 'number' ? '123' : 'ABC'}
+          </Text>
+        </View>
+      </View>
+      <TextInput
+        style={[
+          styles.input,
+          field.id === firstFieldId && styles.inputFocused
+        ]}
+        value={fieldValues[field.field_name] || ''}
+        onChangeText={(value) =>
+          setFieldValues({ ...fieldValues, [field.field_name]: value })
+        }
+        placeholder={`Entrez ${field.field_name.toLowerCase()}`}
+        placeholderTextColor={colors.textMuted}
+        keyboardType={field.field_type === 'number' ? 'numeric' : 'default'}
+        autoFocus={field.id === firstFieldId}
+      />
+    </View>
+  );
 
   return (
     <KeyboardAvoidingView
@@ -104,38 +173,24 @@ export default function AddEntryScreen({ route, navigation }) {
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         <View style={styles.form}>
-          {fields.map((field, index) => (
-            <View key={field.id} style={styles.fieldGroup}>
-              <View style={styles.labelRow}>
-                <Text style={styles.label}>{field.field_name}</Text>
-                <View style={[
-                  styles.fieldTypeBadge,
-                  { backgroundColor: field.field_type === 'number' ? colors.accent + '20' : colors.primary + '20' }
-                ]}>
-                  <Text style={[
-                    styles.fieldTypeBadgeText,
-                    { color: field.field_type === 'number' ? colors.accent : colors.primary }
-                  ]}>
-                    {field.field_type === 'number' ? '123' : 'ABC'}
-                  </Text>
-                </View>
-              </View>
-              <TextInput
-                style={[
-                  styles.input,
-                  index === 0 && styles.inputFocused
-                ]}
-                value={fieldValues[field.field_name] || ''}
-                onChangeText={(value) =>
-                  setFieldValues({ ...fieldValues, [field.field_name]: value })
-                }
-                placeholder={`Entrez ${field.field_name.toLowerCase()}`}
-                placeholderTextColor={colors.textMuted}
-                keyboardType={field.field_type === 'number' ? 'numeric' : 'default'}
-                autoFocus={index === 0}
-              />
-            </View>
-          ))}
+          {previousFields.length > 0 && (
+            <>
+              <Text style={styles.sectionTitle}>
+                Depuis la dernière fois ({formatEntryDate(previousEntry.created_at)})
+              </Text>
+              {previousFields.map(renderField)}
+              {currentFields.length > 0 && (
+                <Text style={[styles.sectionTitle, styles.sectionTitleNext]}>Cette fois</Text>
+              )}
+            </>
+          )}
+          {currentFields.map(renderField)}
+          {firstFieldId === undefined && fields.length > 0 && (
+            <Text style={styles.emptyHint}>
+              Rien à saisir pour cette première fois : les champs se rempliront au prochain
+              enregistrement.
+            </Text>
+          )}
         </View>
       </ScrollView>
 
@@ -172,6 +227,21 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.xl,
     padding: spacing.xl,
     ...shadows.md,
+  },
+  sectionTitle: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.bold,
+    color: colors.textSecondary,
+    marginBottom: spacing.lg,
+  },
+  sectionTitleNext: {
+    paddingTop: spacing.xl,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  emptyHint: {
+    fontSize: typography.sizes.md,
+    color: colors.textSecondary,
   },
   fieldGroup: {
     marginBottom: spacing.xl,

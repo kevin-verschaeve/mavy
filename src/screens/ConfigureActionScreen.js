@@ -8,7 +8,8 @@ import {
   TouchableOpacity,
   Alert,
   Pressable,
-  Platform
+  Platform,
+  Switch
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,6 +19,7 @@ import { actionService } from '../services/actionService';
 import { useToast } from '../components/Toast';
 import SwipeableRow from '../components/SwipeableRow';
 import Header from '../components/Header';
+import { isFilledNextTime } from '../utils/entryFields';
 import { colors, gradients, spacing, typography, borderRadius, touchTargets, shadows } from '../constants/theme';
 import { requestReschedule } from '../services/notificationService';
 import { refreshFavoritesWidget } from '../widget/refreshFavoritesWidget';
@@ -27,6 +29,7 @@ export default function ConfigureActionScreen({ route, navigation }) {
   const [fields, setFields] = useState([]);
   const [newFieldName, setNewFieldName] = useState('');
   const [newFieldType, setNewFieldType] = useState('text');
+  const [newFieldFillOnNext, setNewFieldFillOnNext] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingField, setEditingField] = useState(null);
   const [initialFieldCount, setInitialFieldCount] = useState(null);
@@ -106,14 +109,15 @@ export default function ConfigureActionScreen({ route, navigation }) {
 
     try {
       if (editingField) {
-        await actionFieldService.update(editingField.id, newFieldName.trim(), newFieldType);
+        await actionFieldService.update(editingField.id, newFieldName.trim(), newFieldType, newFieldFillOnNext);
         showToast('Champ modifié');
       } else {
-        await actionFieldService.create(actionId, newFieldName.trim(), newFieldType, fields.length);
+        await actionFieldService.create(actionId, newFieldName.trim(), newFieldType, fields.length, newFieldFillOnNext);
         showToast('Champ ajouté');
       }
       setNewFieldName('');
       setNewFieldType('text');
+      setNewFieldFillOnNext(false);
       setShowAddForm(false);
       setEditingField(null);
       loadFields();
@@ -126,6 +130,7 @@ export default function ConfigureActionScreen({ route, navigation }) {
     setEditingField(field);
     setNewFieldName(field.field_name);
     setNewFieldType(field.field_type);
+    setNewFieldFillOnNext(isFilledNextTime(field));
     setShowAddForm(true);
   };
 
@@ -158,6 +163,7 @@ export default function ConfigureActionScreen({ route, navigation }) {
       setEditingField(null);
       setNewFieldName('');
       setNewFieldType('text');
+      setNewFieldFillOnNext(false);
     }
   };
 
@@ -191,7 +197,10 @@ export default function ConfigureActionScreen({ route, navigation }) {
 
           <View style={styles.fieldInfo}>
             <Text style={styles.fieldName} numberOfLines={1}>{item.field_name}</Text>
-            <Text style={styles.fieldType}>{isNumber ? 'Nombre' : 'Texte'}</Text>
+            <Text style={styles.fieldType}>
+              {isNumber ? 'Nombre' : 'Texte'}
+              {isFilledNextTime(item) ? ' · Rempli la fois suivante' : ''}
+            </Text>
           </View>
 
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
@@ -250,6 +259,23 @@ export default function ConfigureActionScreen({ route, navigation }) {
                   </TouchableOpacity>
                 );
               })}
+            </View>
+
+            <View style={styles.fillOnNextRow}>
+              <View style={styles.fillOnNextText}>
+                <Text style={styles.fillOnNextLabel}>Remplir la fois suivante</Text>
+                <Text style={styles.fillOnNextHint}>
+                  La valeur est demandée au prochain enregistrement et complète l'entrée
+                  précédente (ex : km parcourus avec un plein)
+                </Text>
+              </View>
+              <Switch
+                value={newFieldFillOnNext}
+                onValueChange={setNewFieldFillOnNext}
+                trackColor={{ false: colors.warmGray300, true: colors.primary }}
+                thumbColor={colors.surface}
+                accessibilityLabel="Remplir la fois suivante"
+              />
             </View>
 
             <TouchableOpacity style={styles.submitButton} onPress={handleAddField}>
@@ -394,6 +420,25 @@ const styles = StyleSheet.create({
   },
   typeButtonTextSelected: {
     color: colors.primary,
+  },
+  fillOnNextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  fillOnNextText: {
+    flex: 1,
+  },
+  fillOnNextLabel: {
+    fontSize: typography.sizes.md,
+    fontWeight: typography.weights.semibold,
+    color: colors.textPrimary,
+  },
+  fillOnNextHint: {
+    fontSize: typography.sizes.xs,
+    color: colors.textMuted,
+    marginTop: 2,
   },
   submitButton: {
     borderRadius: borderRadius.lg,

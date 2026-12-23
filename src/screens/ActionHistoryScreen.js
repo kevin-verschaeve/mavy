@@ -43,6 +43,7 @@ import {
   computeDueDate,
   MS_PER_DAY,
 } from '../utils/dateUtils';
+import { getEntryRows, parseFieldValues } from '../utils/entryFields';
 import Header from '../components/Header';
 import { colors, statusColors, spacing, typography, borderRadius, shadows, touchTargets } from '../constants/theme';
 import { requestReschedule } from '../services/notificationService';
@@ -86,7 +87,7 @@ export default function ActionHistoryScreen({ route, navigation }) {
   const [tempDate, setTempDate] = useState(new Date());
   // 'edit' = changer la date d'une entrée, 'record' = enregistrer à une date choisie
   const [pickerMode, setPickerMode] = useState('edit');
-  const [fieldCount, setFieldCount] = useState(0);
+  const [fields, setFields] = useState([]);
   const [showMenu, setShowMenu] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
   const [renameValue, setRenameValue] = useState(null);
@@ -114,11 +115,11 @@ export default function ActionHistoryScreen({ route, navigation }) {
       setEntries(data);
       setActionData(action);
       setTotalCount(total);
-      // Le nombre de champs n'est utile qu'aux actions configurables
+      // Les champs ne sont utiles qu'aux actions configurables
       if (action?.is_configurable === 1) {
         actionFieldService.getByAction(actionId)
-          .then((fields) => setFieldCount(fields.length))
-          .catch(() => setFieldCount(0));
+          .then(setFields)
+          .catch(() => setFields([]));
       }
       return { entries: data, action };
     } catch (error) {
@@ -464,7 +465,7 @@ export default function ActionHistoryScreen({ route, navigation }) {
             <Ionicons name="options-outline" size={20} color={colors.primary} />
             <Text style={styles.settingLabel}>Champs</Text>
             <Text style={styles.settingValue}>
-              {fieldCount === 0 ? 'Aucun' : `${fieldCount} ${fieldCount > 1 ? 'champs' : 'champ'}`}
+              {fields.length === 0 ? 'Aucun' : `${fields.length} ${fields.length > 1 ? 'champs' : 'champ'}`}
             </Text>
             <Ionicons name="chevron-forward" size={18} color={colors.warmGray400} />
           </TouchableOpacity>
@@ -484,18 +485,10 @@ export default function ActionHistoryScreen({ route, navigation }) {
   );
 
   const renderEntry = ({ item, index }) => {
-    let fieldValues = null;
-    if (item.field_values) {
-      try {
-        fieldValues = JSON.parse(item.field_values);
-      } catch (error) {
-        console.error('Erreur parsing field_values:', error);
-      }
-    }
-
     const isConfigurable = item.is_configurable === 1;
     const nextEntry = index < entries.length - 1 ? entries[index + 1] : null;
     const isLatest = index === 0;
+    const fieldRows = getEntryRows(fields, parseFieldValues(item), isLatest);
     // La dernière entrée chargée n'est pas forcément la plus ancienne : tant
     // qu'une page reste à charger, le rail continue de descendre.
     const hasMoreBelow = nextEntry || entries.length < totalCount;
@@ -524,12 +517,17 @@ export default function ActionHistoryScreen({ route, navigation }) {
 
               {item.notes && <Text style={styles.notes}>{item.notes}</Text>}
 
-              {fieldValues && Object.keys(fieldValues).length > 0 && (
+              {fieldRows.length > 0 && (
                 <View style={styles.fieldsContainer}>
-                  {Object.entries(fieldValues).map(([key, value]) => (
-                    <View key={key} style={styles.fieldRow}>
-                      <Text style={styles.fieldLabel} numberOfLines={1}>{key}</Text>
-                      <Text style={styles.fieldValue} numberOfLines={1}>{value}</Text>
+                  {fieldRows.map(({ name, value, pending }) => (
+                    <View key={name} style={styles.fieldRow}>
+                      <Text style={styles.fieldLabel} numberOfLines={1}>{name}</Text>
+                      <Text
+                        style={[styles.fieldValue, pending && styles.fieldValuePending]}
+                        numberOfLines={1}
+                      >
+                        {pending ? 'La prochaine fois' : value}
+                      </Text>
                     </View>
                   ))}
                 </View>
@@ -895,6 +893,11 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.md,
     fontWeight: typography.weights.semibold,
     color: colors.textPrimary,
+  },
+  fieldValuePending: {
+    fontSize: typography.sizes.sm,
+    fontWeight: typography.weights.regular,
+    color: colors.textMuted,
   },
   elapsedText: {
     fontSize: typography.sizes.xs,

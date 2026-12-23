@@ -26,7 +26,7 @@ CREATE TABLE action_fields (
         action_id INTEGER NOT NULL,
         field_name TEXT NOT NULL,
         field_type TEXT DEFAULT 'text',
-        display_order INTEGER DEFAULT 0,
+        display_order INTEGER DEFAULT 0, fill_on_next INTEGER DEFAULT 0,
         FOREIGN KEY (action_id) REFERENCES actions(id) ON DELETE CASCADE
       );
 CREATE TABLE entries (

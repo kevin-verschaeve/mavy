@@ -4,7 +4,9 @@ export const entryService = {
   // Créer une nouvelle entrée (quand on clique sur un bouton d'action).
   // `createdAt` (format `YYYY-MM-DD`) permet d'antidater une action faite hier :
   // absent, la base applique son défaut `DATE('now')`.
-  async create(actionId, notes = '', fieldValues = null, createdAt = null) {
+  // `previousEntry` (`{ id, fieldValues }`) complète l'entrée précédente dans la même
+  // transaction : l'une ne doit pas être enregistrée sans l'autre.
+  async create(actionId, notes = '', fieldValues = null, createdAt = null, previousEntry = null) {
     const db = getTursoClient();
     try {
       // Vérifier que l'action existe
@@ -21,15 +23,23 @@ export const entryService = {
       }
 
       const fieldValuesJson = fieldValues ? JSON.stringify(fieldValues) : null;
-      const result = createdAt
-        ? await db.execute({
+      const insert = createdAt
+        ? {
             sql: 'INSERT INTO entries (action_id, notes, field_values, created_at) VALUES (?, ?, ?, ?)',
             args: [actionId, notes, fieldValuesJson, createdAt]
-          })
-        : await db.execute({
+          }
+        : {
             sql: 'INSERT INTO entries (action_id, notes, field_values) VALUES (?, ?, ?)',
             args: [actionId, notes, fieldValuesJson]
-          });
+          };
+      const statements = [insert];
+      if (previousEntry) {
+        statements.push({
+          sql: 'UPDATE entries SET field_values = ? WHERE id = ? AND action_id = ?',
+          args: [JSON.stringify(previousEntry.fieldValues), previousEntry.id, actionId]
+        });
+      }
+      const [result] = await db.batch(statements, 'write');
       // libsql renvoie un BigInt : non sérialisable dans les params de navigation
       return Number(result.lastInsertRowid);
     } catch (error) {

@@ -9,8 +9,9 @@ import { refreshFavoritesWidget } from '../widget/refreshFavoritesWidget';
 // `date` absente = aujourd'hui (la base applique son défaut `DATE('now')`).
 // Le rappel se consomme sur la date saisie : antidater une action doit l'éteindre
 // selon la date réelle de réalisation.
-export async function recordEntry(action, dateOnly = null, date = null, fieldValues = null) {
-  const entryId = await entryService.create(action.id, '', fieldValues, dateOnly);
+// `previousEntry` : valeurs complétant l'entrée précédente (voir `entryService.create`).
+export async function recordEntry(action, dateOnly = null, date = null, fieldValues = null, previousEntry = null) {
+  const entryId = await entryService.create(action.id, '', fieldValues, dateOnly, previousEntry);
   await actionService.consumeReminderDate(action, date || new Date());
   requestReschedule();
   refreshFavoritesWidget();
